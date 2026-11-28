@@ -391,6 +391,19 @@ session ends on its own (exit 0); a kill, as when Deck quits, keeps it.
 Card Review and Feedback commands come from Settings with no session id,
 so they are not restored rather than started over.
 
+**Terminal tabs: reopen, reorder, go back to their page (2026-11-28).**
+A click selects a tab on press (a double click handler would delay it).
+A tab you close goes on a list (last ten, not saved) and comes back where it
+was with ⌘⇧T or the clock button, resuming its Claude session: the restore
+line, else `claude --resume` with the session id its command line or its
+hooks gave (hooks now send it with the tab id). Tabs are dragged to reorder,
+and the order is saved. A double click on a tab goes to its page: a review
+session to its review, a talk or worktree to its project, a card to the
+board. The selected tab has a blue line on top; a waiting tab no longer fills
+orange (it read as selected), only its icon pulses and its name turns orange.
+Talks, worktrees and the Deck session show the title Claude gives the session
+(`ai-title`) in place of "Talk about Acme"; a card or review keeps its title.
+
 **Talk about a project in the terminal panel (2026-11-03).** "Talk about
 <project>" sits in the project sidebar, so every project page has it, with
 the running and earlier sessions under it (Show, Resume). It opens a tab in

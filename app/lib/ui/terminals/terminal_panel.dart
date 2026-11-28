@@ -1,14 +1,18 @@
 // The Deck terminal as a tool window, like IntelliJ's: docked at the bottom
 // or on the right of every screen, resized by dragging its edge.
+import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart' show kPrimaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:xterm2/xterm.dart';
 
 import '../../state/project_info.dart' show logoFile;
 import '../../state/project_talks.dart';
+import '../../state/sessions.dart';
 import '../../state/terminals.dart';
 import '../../core/models/config.dart';
 import '../../state/settings.dart';
@@ -19,7 +23,7 @@ import '../theme.dart';
 
 /// Puts [child] next to the terminal panel when the panel is shown. Hidden,
 /// a pill on the window edge brings it back, on every screen. ⌘J (Ctrl+J
-/// elsewhere) shows or hides it.
+/// elsewhere) shows or hides it; ⌘⇧T reopens the last tab closed.
 class TerminalDock extends ConsumerStatefulWidget {
   const TerminalDock({super.key, required this.child, this.project});
   final Widget child;
@@ -49,10 +53,17 @@ class _TerminalDockState extends ConsumerState<TerminalDock> {
 
   bool _onKey(KeyEvent e) {
     final k = HardwareKeyboard.instance;
-    if (e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.keyJ) return false;
-    if (!(Platform.isMacOS ? k.isMetaPressed : k.isControlPressed) || k.isShiftPressed || k.isAltPressed) return false;
-    ref.read(terminalsProvider.notifier).toggle();
-    return true;
+    if (e is! KeyDownEvent || !(Platform.isMacOS ? k.isMetaPressed : k.isControlPressed) || k.isAltPressed) return false;
+    final notifier = ref.read(terminalsProvider.notifier);
+    if (e.logicalKey == LogicalKeyboardKey.keyJ && !k.isShiftPressed) {
+      notifier.toggle();
+      return true;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.keyT && k.isShiftPressed && ref.read(terminalsProvider).closed.isNotEmpty) {
+      unawaited(notifier.reopen());
+      return true;
+    }
+    return false;
   }
 
   @override
@@ -265,16 +276,42 @@ class _Panel extends ConsumerWidget {
     final notifier = ref.read(terminalsProvider.notifier);
     final tabs = terms.tabs;
     void move(String dock) => ref.read(settingsProvider.notifier).save(cfg.copyWith(actions: cfg.actions.copyWith(terminalDock: dock)));
+    // The title Claude gave the session, where the tab's own says little.
+    String? titleOf(TermTab t) => t.info.sessionTitled && t.sessionId != null ? ref.watch(sessionProgressProvider(t.sessionId!)).value?.title : null;
+    final shortcut = Platform.isMacOS ? '⌘⇧T' : 'Ctrl+Shift+T';
     return Material(
       child: Column(
         children: [
           TerminalTabStrip(
-            tabs: [for (final t in tabs) (info: t.info, dir: t.dir, exited: t.exited, waiting: t.waiting, working: t.working)],
+            tabs: [for (final t in tabs) (id: t.id, info: t.info, session: titleOf(t), dir: t.dir, exited: t.exited, waiting: t.waiting, working: t.working)],
             current: terms.current,
             onSelect: notifier.select,
             onClose: notifier.close,
+            onMove: notifier.move,
+            onOpen: (i) {
+              if (tabs[i].info.route case final r?) context.go(r);
+            },
             add: _NewSession(cfg: cfg, project: project),
             trailing: [
+              if (terms.closed.isNotEmpty)
+                PopupMenuButton<int>(
+                  tooltip: 'Reopen a closed tab ($shortcut)',
+                  icon: const Icon(Icons.history_rounded, size: 18),
+                  onSelected: notifier.reopen,
+                  itemBuilder: (_) => [
+                    for (final (i, c) in terms.closed.indexed)
+                      PopupMenuItem(
+                        value: i,
+                        child: ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          title: Text([c.info.title, ?c.info.action].join(' · ')),
+                          subtitle: c.info.detail == null ? null : Text(c.info.detail!, overflow: TextOverflow.ellipsis),
+                          trailing: i == 0 ? Text(shortcut, style: context.t.bodySmall) : null,
+                        ),
+                      ),
+                  ],
+                ),
               PopupMenuButton<String>(
                 tooltip: 'Move to',
                 icon: const Icon(Icons.more_vert_rounded, size: 18),
@@ -303,6 +340,18 @@ class _Panel extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// What a double click on a tab goes to, for [route].
+String _pageName(String route) {
+  final parts = Uri.parse(route).pathSegments;
+  return switch (parts) {
+    [] => 'the board',
+    ['project', _, 'review', ...] => 'the review',
+    ['project', ...] => 'the project page',
+    ['settings', ...] => 'Settings',
+    _ => 'its page',
+  };
 }
 
 /// The + after the tabs: a new Claude session in the Deck folder or in a
@@ -387,8 +436,9 @@ class _NewSession extends ConsumerWidget {
   }
 }
 
-/// What a tab shows of its session.
-typedef TabData = ({TermInfo info, String dir, bool exited, bool waiting, bool working});
+/// What a tab shows of its session. [session] is the title Claude gave it,
+/// shown in place of a detail that says little ("Talk about Acme").
+typedef TabData = ({int id, TermInfo info, String? session, String dir, bool exited, bool waiting, bool working});
 
 /// Background of the terminal, which the selected tab shares.
 final terminalBackground = TerminalThemes.defaultTheme.background;
@@ -396,9 +446,13 @@ final terminalBackground = TerminalThemes.defaultTheme.background;
 /// The tab strip, darker than the terminal so the selected tab stands out.
 const _stripBackground = Color(0xFF111111);
 
+/// Height of a tab.
+const _tabHeight = 44.0;
+
 /// The tab row, like Chrome's: a strip darker than the terminal, the selected
-/// tab in the terminal's color and open at the bottom, so it runs into it.
-/// Always dark, like the terminal, in both app themes.
+/// tab in the terminal's color with an accent on top, open at the bottom so
+/// it runs into the terminal. Tabs are dragged to reorder them. Always dark,
+/// like the terminal, in both app themes.
 class TerminalTabStrip extends StatelessWidget {
   const TerminalTabStrip({
     super.key,
@@ -406,12 +460,20 @@ class TerminalTabStrip extends StatelessWidget {
     required this.current,
     required this.onSelect,
     required this.onClose,
+    required this.onMove,
+    this.onOpen,
     this.add,
     this.trailing = const [],
   });
   final List<TabData> tabs;
   final int current;
   final void Function(int) onSelect, onClose;
+
+  /// Tab `from` dragged to index `to`, counted once it left its place.
+  final void Function(int from, int to) onMove;
+
+  /// Double click on a tab: go to its page in Deck.
+  final void Function(int)? onOpen;
 
   /// Right after the last tab, like Chrome's +.
   final Widget? add;
@@ -426,17 +488,43 @@ class TerminalTabStrip extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+            child: Padding(
               padding: const EdgeInsets.only(left: 6, top: 6),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  for (final (i, t) in tabs.indexed)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 2),
-                      child: _Tab(tab: t, selected: i == current, onTap: () => onSelect(i), onClose: () => onClose(i)),
+                  Flexible(
+                    child: SizedBox(
+                      height: _tabHeight,
+                      child: ReorderableListView.builder(
+                        scrollDirection: Axis.horizontal,
+                        shrinkWrap: true,
+                        buildDefaultDragHandles: false,
+                        itemCount: tabs.length,
+                        onReorder: (from, to) => onMove(from, to > from ? to - 1 : to),
+                        proxyDecorator: (child, _, _) => Material(
+                          color: const Color(0xFF2A2A2A),
+                          elevation: 6,
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+                          child: child,
+                        ),
+                        itemBuilder: (_, i) => ReorderableDragStartListener(
+                          key: ValueKey(tabs[i].id),
+                          index: i,
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 2),
+                            child: _Tab(
+                              tab: tabs[i],
+                              selected: i == current,
+                              onTap: () => onSelect(i),
+                              onOpen: onOpen == null || tabs[i].info.route == null ? null : () => onOpen!(i),
+                              onClose: () => onClose(i),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
+                  ),
                   if (add case final a?) Padding(padding: const EdgeInsets.only(left: 2, bottom: 4), child: a),
                 ],
               ),
@@ -452,91 +540,146 @@ class TerminalTabStrip extends StatelessWidget {
   );
 }
 
-/// One tab: the card ref and what was started, the card title under it.
-/// Orange and pulsing while the session waits for you.
+/// One tab: the card ref and what was started, the card title (or the
+/// session's) under it. The selected tab has the terminal's color and an
+/// accent on top. One that waits for you keeps the strip's color: only its
+/// icon and name turn orange and the icon pulses, so it never reads as
+/// selected.
 class _Tab extends StatelessWidget {
-  const _Tab({required this.tab, required this.selected, required this.onTap, required this.onClose});
+  const _Tab({required this.tab, required this.selected, required this.onTap, required this.onClose, this.onOpen});
   final TabData tab;
   final bool selected;
   final VoidCallback onTap, onClose;
 
+  /// Double click: go to the tab's page. Null when it has none.
+  final VoidCallback? onOpen;
+
   @override
   Widget build(BuildContext context) {
     final c = context.c, info = tab.info;
+    final waiting = tab.waiting && !tab.exited;
     final color = tab.exited
         ? c.label3
-        : tab.waiting
+        : waiting
         ? c.orange
         : c.green;
     final status = tab.exited
         ? 'Ended'
-        : tab.waiting
+        : waiting
         ? 'Waits for you'
         : tab.working
         ? 'Working'
         : 'Running';
+    final detail = tab.session ?? info.detail;
     const radius = BorderRadius.vertical(top: Radius.circular(8));
-    final base = selected ? terminalBackground : Colors.transparent;
+    // One fixed slot for every state, so the tab keeps its size.
+    Widget icon = SizedBox.square(
+      dimension: 15,
+      child: Center(
+        child: tab.working && !waiting && !tab.exited
+            ? SizedBox.square(dimension: 11, child: CircularProgressIndicator(strokeWidth: 1.8, color: color))
+            : Icon(
+                waiting
+                    ? Icons.keyboard_alt_outlined
+                    : tab.exited
+                    ? Icons.stop_circle_outlined
+                    : Icons.circle,
+                size: waiting ? 15 : 9,
+                color: color,
+              ),
+      ),
+    );
+    if (waiting) icon = _Pulse(child: icon);
     final body = Material(
-      color: tab.waiting ? c.waitingTint(base) : base,
+      color: selected ? terminalBackground : Colors.transparent,
       shape: const RoundedRectangleBorder(borderRadius: radius),
+      clipBehavior: Clip.antiAlias,
+      // The press selects, before the gestures: a double click handler holds
+      // a plain tap back. Not on the close button, so closing a tab in the
+      // background leaves the selection alone.
       child: InkWell(
-        borderRadius: radius,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // One fixed slot for every state, so the tab keeps its size.
-              SizedBox.square(
-                dimension: 15,
-                child: Center(
-                  child: tab.working && !tab.waiting && !tab.exited
-                      ? SizedBox.square(dimension: 11, child: CircularProgressIndicator(strokeWidth: 1.8, color: color))
-                      : Icon(
-                          tab.waiting
-                              ? Icons.keyboard_alt_outlined
-                              : tab.exited
-                              ? Icons.stop_circle_outlined
-                              : Icons.circle,
-                          size: tab.waiting ? 15 : 9,
-                          color: color,
+        onTap: () {},
+        onDoubleTap: onOpen,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: selected ? c.blue : Colors.transparent, width: 2)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.only(right: 4, bottom: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Listener(
+                  behavior: HitTestBehavior.opaque,
+                  onPointerDown: (e) {
+                    if (e.buttons == kPrimaryButton) onTap();
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 10),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        icon,
+                        const SizedBox(width: 7),
+                        if (info.logo case final logo?) ...[ProjectLogo(file: logo, platforms: info.platforms, size: 18), const SizedBox(width: 6)],
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 220),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                [info.title, ?info.action].join(' · '),
+                                overflow: TextOverflow.ellipsis,
+                                style: context.t.bodySmall!.copyWith(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: waiting
+                                      ? c.orange
+                                      : selected
+                                      ? c.label
+                                      : c.label2,
+                                ),
+                              ),
+                              if (detail != null)
+                                Text(
+                                  detail,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: context.t.bodySmall!.copyWith(fontSize: 11, color: selected ? c.label2 : c.label3),
+                                ),
+                            ],
+                          ),
                         ),
-                ),
-              ),
-              const SizedBox(width: 7),
-              if (info.logo case final logo?) ...[ProjectLogo(file: logo, platforms: info.platforms, size: 18), const SizedBox(width: 6)],
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 220),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      [info.title, ?info.action].join(' · '),
-                      overflow: TextOverflow.ellipsis,
-                      style: context.t.bodySmall!.copyWith(fontSize: 12, fontWeight: FontWeight.w600, color: selected ? c.label : c.label2),
+                      ],
                     ),
-                    if (info.detail case final d?) Text(d, overflow: TextOverflow.ellipsis, style: context.t.bodySmall?.copyWith(fontSize: 11)),
-                  ],
+                  ),
                 ),
-              ),
-              IconButton(
-                onPressed: onClose,
-                icon: const Icon(Icons.close_rounded, size: 14),
-                tooltip: tab.exited ? 'Close' : 'Stop and close',
-                visualDensity: VisualDensity.compact,
-              ),
-            ],
+                Center(
+                  child: IconButton(
+                    onPressed: onClose,
+                    icon: const Icon(Icons.close_rounded, size: 14),
+                    tooltip: tab.exited ? 'Close' : 'Stop and close',
+                    visualDensity: VisualDensity.compact,
+                    style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), padding: EdgeInsets.zero),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
     return Tooltip(
-      message: [status, ?info.detail, tab.dir].join('\n'),
+      message: [
+        status,
+        ?tab.session,
+        ?info.detail,
+        tab.dir,
+        if (info.route case final r? when onOpen != null) 'Double click to go to ${_pageName(r)}',
+      ].join('\n'),
       waitDuration: const Duration(milliseconds: 500),
-      child: tab.waiting ? _Pulse(child: body) : body,
+      child: body,
     );
   }
 }

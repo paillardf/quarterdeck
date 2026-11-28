@@ -33,7 +33,7 @@ Future<HttpMcpHost> mcpHost(Ref ref) async {
       ledger: q['ledger'],
     ),
     onHook: (tab, session, state) {
-      if (tab != null) ref.read(terminalsProvider.notifier).hook(tab, state);
+      if (tab != null) ref.read(terminalsProvider.notifier).hook(tab, state, session: session);
       if (session != null) ref.read(sessionHooksProvider.notifier).set(session, state);
     },
   );

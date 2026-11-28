@@ -18,7 +18,7 @@ part 'terminals.g.dart';
 
 /// What a tab is for, so it can be told apart from the others.
 class TermInfo {
-  const TermInfo({required this.title, this.action, this.detail, this.cardKey, this.logo, this.platforms = const []});
+  const TermInfo({required this.title, this.action, this.detail, this.cardKey, this.logo, this.platforms = const [], this.page});
 
   /// Short name on the tab: the card ref.
   final String title;
@@ -38,6 +38,28 @@ class TermInfo {
   /// Its platforms, badges on the logo.
   final List<String> platforms;
 
+  /// The Deck page the tab belongs to, a route such as `/project/acme`.
+  /// Null: the one its [cardKey] names, if any.
+  final String? page;
+
+  /// The Deck page to go back to from the tab: a review's page, the project
+  /// a talk is about, the board for a card. Null when there is none.
+  String? get route {
+    if (page != null) return page;
+    final k = cardKey;
+    if (k == null || k.startsWith('tree:')) return null;
+    if (k.startsWith('review:')) {
+      final rest = k.substring('review:'.length), slash = rest.indexOf('/');
+      return slash < 0 ? null : '/project/${Uri.encodeComponent(rest.substring(0, slash))}/review/${Uri.encodeComponent(rest.substring(slash + 1))}';
+    }
+    if (k.startsWith('talk:')) return '/project/${Uri.encodeComponent(k.split(':')[1])}';
+    return '/';
+  }
+
+  /// [detail] only says where it runs ("Talk about Acme"), so the title
+  /// Claude gives the session says more. A card's or review's title wins.
+  bool get sessionTitled => cardKey == null || cardKey!.startsWith('talk:') || cardKey!.startsWith('tree:');
+
   Map<String, Object?> toJson() => {
     'title': title,
     'action': ?action,
@@ -45,6 +67,7 @@ class TermInfo {
     'cardKey': ?cardKey,
     'logo': ?logo,
     if (platforms.isNotEmpty) 'platforms': platforms,
+    'page': ?page,
   };
 
   factory TermInfo.fromJson(Map<String, Object?> j) => TermInfo(
@@ -54,11 +77,12 @@ class TermInfo {
     cardKey: j['cardKey'] as String?,
     logo: j['logo'] as String?,
     platforms: ((j['platforms'] as List?) ?? const []).cast<String>(),
+    page: j['page'] as String?,
   );
 }
 
 class TermTab {
-  TermTab(this.id, this.info, this.dir, this.terminal, this.pty, this.restore);
+  TermTab(this.id, this.info, this.dir, this.terminal, this.pty, this.restore, this.sessionId);
 
   /// Claude's hooks name the tab with it ($DECK_TAB).
   final int id;
@@ -70,6 +94,12 @@ class TermTab {
   /// The line that brings the session back after a restart, such as
   /// `claude --resume <id>`. Null: the tab is not reopened.
   final String? restore;
+
+  /// The Claude session it runs, from its command line or its hooks.
+  String? sessionId;
+
+  /// The line that resumes its session, to reopen it once closed.
+  String? get resume => restore ?? (sessionId == null ? null : "claude --resume '$sessionId'");
 
   /// Reopened at the next start: it has a [restore] line and was neither
   /// closed nor ended by you.
@@ -115,15 +145,29 @@ Map<String, Object?> claudeHooks(int port) {
   };
 }
 
+/// A tab you closed, to reopen: [line] resumes its session.
+typedef ClosedTab = ({TermInfo info, String dir, String line, int index});
+
+/// A Claude session id: a UUID.
+final _uuid = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+
+/// The Claude session id a command line starts or resumes.
+String? sessionIdIn(String line) =>
+    RegExp(r"--(?:resume|session-id)'?[ =]'?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})").firstMatch(line)?[1];
+
 /// A hooked Claude tab this long without output is not working any more.
 const _stopped = Duration(seconds: 10);
 
 /// What the panel shows. A new value on every change, so watchers rebuild.
 class TermState {
-  const TermState({this.tabs = const [], this.current = 0, this.shown = false, this.full = false, this.dragged});
+  const TermState({this.tabs = const [], this.current = 0, this.shown = false, this.full = false, this.dragged, this.closed = const []});
 
   final List<TermTab> tabs;
   final int current;
+
+  /// The tabs closed since Deck started, the last one first, that can be
+  /// reopened. Not saved.
+  final List<ClosedTab> closed;
 
   /// The panel is on screen. Hiding it keeps the sessions running.
   final bool shown;
@@ -164,24 +208,27 @@ class Terminals extends _$Terminals {
     return const TermState();
   }
 
-  void _set({List<TermTab>? tabs, int? current, bool? shown, bool? full, double? dragged, bool clearDrag = false}) {
+  void _set({List<TermTab>? tabs, int? current, bool? shown, bool? full, double? dragged, bool clearDrag = false, List<ClosedTab>? closed}) {
     state = TermState(
       tabs: _tabs = tabs ?? [...state.tabs],
       current: current ?? state.current,
       shown: shown ?? state.shown,
       full: full ?? state.full,
       dragged: clearDrag ? null : dragged ?? state.dragged,
+      closed: closed ?? state.closed,
     );
     // Restarts with the panel as it is now, once restore read the last one.
     if (_restored) ref.read(uiMemoryProvider).setPanel(state.shown);
   }
 
   /// Claude's hook in tab [id] says it is 'working', 'blocked' (asks you) or
-  /// 'done' (the turn ended).
-  void hook(int id, String event) {
+  /// 'done' (the turn ended). [session] is its Claude session id.
+  void hook(int id, String event, {String? session}) {
     final t = _tabs.where((t) => t.id == id).firstOrNull;
     if (t == null || t.exited) return;
     t
+      // It goes into a shell line: only a session id's form is taken.
+      ..sessionId ??= session != null && _uuid.hasMatch(session) ? session : null
       ..hooked = true
       ..working = event == 'working'
       ..waiting = event == 'blocked';
@@ -256,8 +303,9 @@ class Terminals extends _$Terminals {
 
   /// Runs [line] through the login shell in a new tab and selects it.
   /// [restore] is the line that brings it back after a restart; [show]
-  /// false adds the tab without opening the panel.
-  Future<void> open(TermInfo info, String line, String dir, {String? restore, bool show = true}) async {
+  /// false adds the tab without opening the panel. [at] is where the tab
+  /// goes, after the others when null.
+  Future<void> open(TermInfo info, String line, String dir, {String? restore, bool show = true, int? at}) async {
     final env = await shellEnvironment();
     final id = ++_nextId;
     final run = await withHooks(line);
@@ -270,7 +318,7 @@ class Terminals extends _$Terminals {
         environment: PtyEnvironment.replace({...env, 'TERM': 'xterm-256color', 'COLORTERM': 'truecolor', 'DECK_TAB': '$id'}),
       ),
     );
-    final tab = TermTab(id, info, dir, terminal, pty, restore);
+    final tab = TermTab(id, info, dir, terminal, pty, restore, sessionIdIn(line));
     pty.utf8Output().listen((s) {
       tab._lastOutput = DateTime.now();
       terminal.write(s);
@@ -289,7 +337,7 @@ class Terminals extends _$Terminals {
       }
       _set();
     });
-    _set(tabs: [...state.tabs, tab]);
+    _set(tabs: [...state.tabs]..insert((at ?? state.tabs.length).clamp(0, state.tabs.length), tab));
     _tick ??= Timer.periodic(const Duration(seconds: 1), (_) => _checkStopped());
     if (show) focus(tab);
     if (restore != null) await _save();
@@ -322,16 +370,41 @@ class Terminals extends _$Terminals {
 
   void select(int i) => _set(current: i);
 
+  /// Moves tab [from] to index [to], the selected tab staying selected.
+  void move(int from, int to) {
+    if (from == to) return;
+    final tabs = [...state.tabs];
+    final selected = state.selected;
+    tabs.insert(to, tabs.removeAt(from));
+    _set(tabs: tabs, current: selected == null ? 0 : tabs.indexOf(selected));
+    unawaited(_save());
+  }
+
+  /// Most closed tabs kept to reopen.
+  static const _closedMax = 10;
+
+  /// Reopens closed tab [which], the last one closed by default, where it
+  /// was, resuming its session.
+  Future<void> reopen([int which = 0]) async {
+    if (which >= state.closed.length) return;
+    final c = state.closed[which];
+    _set(closed: [...state.closed]..removeAt(which));
+    await open(c.info, c.line, c.dir, restore: c.line, at: c.index);
+  }
+
   void close(int i) {
     final tabs = [...state.tabs];
     final tab = tabs.removeAt(i)..kept = false;
+    final closed = [if (tab.resume case final line?) (info: tab.info, dir: tab.dir, line: line, index: i), ...state.closed].take(_closedMax).toList();
     if (!tab.exited) tab.pty.kill();
     unawaited(tab.pty.close());
     if (tabs.isEmpty) {
       _tick?.cancel();
       _tick = null;
     }
-    _set(tabs: tabs, current: state.current.clamp(0, tabs.isEmpty ? 0 : tabs.length - 1));
+    // The selected tab stays selected; closing it selects the one after.
+    final current = i < state.current ? state.current - 1 : state.current;
+    _set(tabs: tabs, current: current.clamp(0, tabs.isEmpty ? 0 : tabs.length - 1), closed: closed);
     if (tab.restore != null) unawaited(_save());
   }
 }

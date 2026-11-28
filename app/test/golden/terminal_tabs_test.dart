@@ -1,6 +1,6 @@
 // The terminal tab strip: the selected tab runs into the terminal below it,
 // the others sit on a darker strip. One tab works, one waits for you, one has
-// ended, one is done (idle).
+// ended, one is done (idle) and shows the title Claude gave its session.
 import 'package:deck/state/terminals.dart';
 import 'package:deck/ui/terminals/terminal_panel.dart';
 import 'package:deck/ui/theme.dart';
@@ -17,10 +17,42 @@ void main() {
     testWidgets('terminal tabs, ${b.name}', (t) async {
       if (!fonts) return markTestSkipped('macOS fonts not found');
       const tabs = <TabData>[
-        (info: TermInfo(title: '!952', action: 'Claude', detail: 'Paywall: restore purchases'), dir: '/tmp/a', exited: false, waiting: false, working: true),
-        (info: TermInfo(title: 'jira', action: 'Run', detail: 'Fetch at 18:49'), dir: '/tmp/b', exited: false, waiting: true, working: false),
-        (info: TermInfo(title: 'AVPN-65', action: 'Draft', detail: 'Onboarding copy'), dir: '/tmp/c', exited: true, waiting: false, working: false),
-        (info: TermInfo(title: 'vpn-ios', action: 'Talk', detail: 'Talk about Acme VPN'), dir: '/tmp/d', exited: false, waiting: false, working: false),
+        (
+          id: 1,
+          info: TermInfo(title: '!952', action: 'Claude', detail: 'Paywall: restore purchases'),
+          session: null,
+          dir: '/tmp/a',
+          exited: false,
+          waiting: false,
+          working: true,
+        ),
+        (
+          id: 2,
+          info: TermInfo(title: 'jira', action: 'Run', detail: 'Fetch at 18:49'),
+          session: null,
+          dir: '/tmp/b',
+          exited: false,
+          waiting: true,
+          working: false,
+        ),
+        (
+          id: 3,
+          info: TermInfo(title: 'AVPN-65', action: 'Draft', detail: 'Onboarding copy'),
+          session: null,
+          dir: '/tmp/c',
+          exited: true,
+          waiting: false,
+          working: false,
+        ),
+        (
+          id: 4,
+          info: TermInfo(title: 'vpn-ios', action: 'Talk', detail: 'Talk about Acme VPN'),
+          session: 'Fix the breadcrumb overflow on the map page',
+          dir: '/tmp/d',
+          exited: false,
+          waiting: false,
+          working: false,
+        ),
       ];
       t.view.physicalSize = const Size(1200, 160);
       t.view.devicePixelRatio = 1;
@@ -37,6 +69,7 @@ void main() {
                   current: 0,
                   onSelect: (_) {},
                   onClose: (_) {},
+                  onMove: (_, _) {},
                   add: IconButton(onPressed: () {}, icon: const Icon(Icons.add_rounded, size: 18)),
                   trailing: [IconButton(onPressed: () {}, icon: const Icon(Icons.more_vert_rounded, size: 18))],
                 ),

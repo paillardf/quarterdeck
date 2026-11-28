@@ -121,6 +121,7 @@ class WorktreeTasks extends _$WorktreeTasks {
     title: name,
     action: 'Claude',
     detail: 'Worktree of ${project.name}',
+    page: '/project/${project.id}',
     cardKey: worktreeKey(path),
     logo: logoFile(ref.read(homeProvider), project),
     platforms: project.platforms,

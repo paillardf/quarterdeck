@@ -19,6 +19,7 @@ import '../../state/settings.dart';
 import '../../core/classify/time.dart';
 import '../../core/meetings.dart' show clockTime;
 import '../common.dart';
+import '../app_nav.dart';
 import '../parts.dart';
 import '../theme.dart';
 import '../worktrees.dart';
@@ -205,46 +206,67 @@ class _Sidebar extends ConsumerWidget {
       color: c.sidebar,
       child: SizedBox(
         width: 252,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SidebarBack(label: const Text('Board'), onPressed: () => context.go('/')),
-            _Switcher(project: project),
-            if (project.repo != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-                child: Text(project.repo!.split(':').last, style: context.t.bodySmall, overflow: TextOverflow.ellipsis),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 18, 12, 0),
+              child: Row(
+                children: [
+                  const HomeButton(),
+                  Expanded(child: _Switcher(project: project)),
+                ],
               ),
-            _Talks(project: project),
-            if (project.dir != null) WorktreeList(project: project),
-            const SizedBox(height: 8),
-            row(
-              const OverviewPlace(),
-              'Overview',
-              icon: Icons.article_outlined,
-              trailing: switch (ref.watch(projectNewCountProvider(project.id)).value) {
-                final n? when n > 0 => '$n new',
-                _ => null,
-              },
             ),
-            row(
-              const ArchitecturePlace(),
-              'Architecture',
-              icon: Icons.account_tree_outlined,
-              warn: map?.staleArchitecture ?? false,
-              trailing: map?.architecture == null ? null : '${map!.architecture!.violations.where((v) => v.severity != 'accepted').length} ⚠',
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                children: [
+                  if (project.repo != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(38, 0, 8, 4),
+                      child: Text(project.repo!.split(':').last, style: context.t.bodySmall, overflow: TextOverflow.ellipsis),
+                    ),
+                  _Talks(project: project),
+                  if (project.dir != null) WorktreeList(project: project),
+                  const SizedBox(height: 8),
+                  row(
+                    const OverviewPlace(),
+                    'Overview',
+                    icon: Icons.article_outlined,
+                    trailing: switch (ref.watch(projectNewCountProvider(project.id)).value) {
+                      final n? when n > 0 => '$n new',
+                      _ => null,
+                    },
+                  ),
+                  row(
+                    const ArchitecturePlace(),
+                    'Architecture',
+                    icon: Icons.account_tree_outlined,
+                    warn: map?.staleArchitecture ?? false,
+                    trailing: map?.architecture == null ? null : '${map!.architecture!.violations.where((v) => v.severity != 'accepted').length} ⚠',
+                  ),
+                  row(
+                    const UiPlace(),
+                    'UI',
+                    icon: Icons.palette_outlined,
+                    warn: map?.staleUi ?? false,
+                    trailing: map?.ui == null ? null : '${uiIssues(map!.ui!)} ⚠',
+                  ),
+                  row(const FeaturesPlace(), 'Features', icon: Icons.map_outlined, trailing: map == null ? null : '${map!.features.length}'),
+                  row(const MrsPlace(), 'Merge Requests', icon: Icons.merge_type_rounded, trailing: mrs == null ? null : '${mrs.length}'),
+                  if (map != null && map!.features.isNotEmpty) ...[
+                    const SidebarSection('Features'),
+                    for (final f in map!.features) row(FeaturePlace(f.id), f.title, warn: stale.contains(f.id)),
+                  ],
+                  if (map != null && map!.dataTypes.isNotEmpty) ...[
+                    const SidebarSection('Data types'),
+                    for (final d in map!.dataTypes) row(DataPlace(d.id), d.name, dim: true, warn: stale.contains('data/${d.id}')),
+                  ],
+                ],
+              ),
             ),
-            row(const UiPlace(), 'UI', icon: Icons.palette_outlined, warn: map?.staleUi ?? false, trailing: map?.ui == null ? null : '${uiIssues(map!.ui!)} ⚠'),
-            row(const FeaturesPlace(), 'Features', icon: Icons.map_outlined, trailing: map == null ? null : '${map!.features.length}'),
-            row(const MrsPlace(), 'Merge Requests', icon: Icons.merge_type_rounded, trailing: mrs == null ? null : '${mrs.length}'),
-            if (map != null && map!.features.isNotEmpty) ...[
-              const SidebarSection('Features'),
-              for (final f in map!.features) row(FeaturePlace(f.id), f.title, warn: stale.contains(f.id)),
-            ],
-            if (map != null && map!.dataTypes.isNotEmpty) ...[
-              const SidebarSection('Data types'),
-              for (final d in map!.dataTypes) row(DataPlace(d.id), d.name, dim: true, warn: stale.contains('data/${d.id}')),
-            ],
+            const Padding(padding: EdgeInsets.fromLTRB(12, 0, 12, 12), child: SidebarFooter()),
           ],
         ),
       ),
@@ -289,7 +311,7 @@ class _Switcher extends ConsumerWidget {
           ),
       ],
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+        padding: const EdgeInsets.fromLTRB(2, 0, 8, 0),
         child: Row(
           children: [
             if (logoFile(home, project) != null) ...[logo(project, 24), const SizedBox(width: 8)],

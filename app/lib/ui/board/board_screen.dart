@@ -28,6 +28,7 @@ import '../../state/sessions.dart';
 import '../../state/settings.dart';
 import '../../state/terminals.dart';
 import '../activity/activity_pane.dart';
+import '../app_nav.dart';
 import '../project/project_logo.dart';
 import '../project/project_screen.dart';
 import '../review/review_screen.dart';
@@ -1111,32 +1112,7 @@ class _Sidebar extends ConsumerWidget {
                 ),
               ),
             const SizedBox(height: 8),
-            TextButton.icon(
-              style: TextButton.styleFrom(alignment: Alignment.centerLeft, foregroundColor: c.label2),
-              onPressed: ref.read(terminalsProvider.notifier).toggle,
-              icon: const Icon(Icons.terminal_rounded, size: 16),
-              label: Consumer(
-                builder: (context, ref, _) {
-                  final terms = ref.watch(terminalsProvider);
-                  return Row(
-                    children: [
-                      const Text('Terminals'),
-                      const SizedBox(width: 6),
-                      if (terms.waitingCount > 0)
-                        Badge(label: Text('${terms.waitingCount} waiting'), backgroundColor: c.orange)
-                      else if (terms.tabs.isNotEmpty)
-                        Text('${terms.tabs.length}', style: context.t.bodySmall),
-                    ],
-                  );
-                },
-              ),
-            ),
-            TextButton.icon(
-              style: TextButton.styleFrom(alignment: Alignment.centerLeft, foregroundColor: c.label2),
-              onPressed: () => context.go('/settings'),
-              icon: const Icon(Icons.settings_outlined, size: 16),
-              label: const Text('Settings'),
-            ),
+            const SidebarFooter(),
           ],
         ),
       ),

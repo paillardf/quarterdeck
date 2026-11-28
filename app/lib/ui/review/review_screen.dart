@@ -30,6 +30,7 @@ import '../project/project_screen.dart';
 import '../severity.dart';
 import '../../data/review_store.dart' show FixBuriedError;
 import '../common.dart';
+import '../app_nav.dart';
 import '../parts.dart';
 import '../theme.dart';
 import 'file_diff.dart';
@@ -1255,21 +1256,28 @@ class _Sidebar extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 18, 12, 6),
-              child: SidebarBack(
-                onPressed: () => goProject(context, review.project, const MrsPlace()),
-                // The project first: the review page has no other place that says it.
-                label: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: projectName,
-                        style: context.t.bodyMedium!.copyWith(color: c.label, fontWeight: FontWeight.w600),
+              child: Row(
+                children: [
+                  const HomeButton(),
+                  Expanded(
+                    child: SidebarBack(
+                      onPressed: () => goProject(context, review.project, const MrsPlace()),
+                      // The project first: the review page has no other place that says it.
+                      label: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: projectName,
+                              style: context.t.bodyMedium!.copyWith(color: c.label, fontWeight: FontWeight.w600),
+                            ),
+                            const TextSpan(text: '  ·  Merge Requests'),
+                          ],
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      const TextSpan(text: '  ·  Merge Requests'),
-                    ],
+                    ),
                   ),
-                  overflow: TextOverflow.ellipsis,
-                ),
+                ],
               ),
             ),
             Padding(
@@ -1313,6 +1321,7 @@ class _Sidebar extends StatelessWidget {
             Expanded(
               child: ListView(padding: const EdgeInsets.fromLTRB(6, 0, 6, 12), children: rows),
             ),
+            const Padding(padding: EdgeInsets.fromLTRB(12, 0, 12, 12), child: SidebarFooter()),
           ],
         ),
       ),

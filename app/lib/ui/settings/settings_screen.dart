@@ -5,7 +5,6 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:path/path.dart' as p;
 
 import '../../actions/launcher.dart';
@@ -25,6 +24,7 @@ import '../../state/terminals.dart';
 import '../../state/updates.dart';
 import '../project/project_logo.dart';
 import '../common.dart';
+import '../app_nav.dart';
 import '../parts.dart';
 import '../theme.dart';
 import 'form.dart';
@@ -77,35 +77,50 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: Container(
               width: 240,
               padding: const EdgeInsets.fromLTRB(10, 20, 10, 10),
-              child: ListView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SidebarBack(label: const Text('Board'), onPressed: () => context.go('/')),
-                  const SizedBox(height: 6),
-                  item('general', 'General', AccentIcon(Icons.tune_rounded, c.graphite)),
-                  item('claude', 'Claude', AccentIcon(Icons.auto_awesome_outlined, c.orange)),
-                  item('actions', 'Actions', AccentIcon(Icons.play_arrow_rounded, c.green)),
-                  const SidebarSection('Providers'),
-                  for (final info in providerCatalog)
-                    item(
-                      'provider:${info.id}',
-                      info.name,
-                      AccentIcon(_providerIcons[info.id]!.$1, _providerIcons[info.id]!.$2(context.c)),
-                      status: cfg.providers[info.id]?.enabled == true ? 'On' : 'Off',
-                    ),
-                  const SidebarSection('Projects'),
-                  for (final pr in cfg.projects)
-                    item(
-                      'project:${pr.id}',
-                      pr.name,
-                      ProjectLogo(file: logoFile(home, pr), platforms: pr.platforms, size: 22, fallback: AccentIcon(Icons.folder_outlined, c.blue)),
-                    ),
-                  SidebarRow(
-                    label: 'Add Project…',
-                    selected: false,
-                    color: c.blue,
-                    leading: SizedBox(width: 22, child: Icon(Icons.add_rounded, size: 20, color: c.blue)),
-                    onTap: _addProject,
+                  Row(
+                    children: [
+                      const HomeButton(),
+                      const SizedBox(width: 2),
+                      Text('Settings', style: context.t.titleMedium?.copyWith(fontSize: 17, fontWeight: FontWeight.w700)),
+                    ],
                   ),
+                  const SizedBox(height: 6),
+                  Expanded(
+                    child: ListView(
+                      children: [
+                        item('general', 'General', AccentIcon(Icons.tune_rounded, c.graphite)),
+                        item('claude', 'Claude', AccentIcon(Icons.auto_awesome_outlined, c.orange)),
+                        item('actions', 'Actions', AccentIcon(Icons.play_arrow_rounded, c.green)),
+                        const SidebarSection('Providers'),
+                        for (final info in providerCatalog)
+                          item(
+                            'provider:${info.id}',
+                            info.name,
+                            AccentIcon(_providerIcons[info.id]!.$1, _providerIcons[info.id]!.$2(context.c)),
+                            status: cfg.providers[info.id]?.enabled == true ? 'On' : 'Off',
+                          ),
+                        const SidebarSection('Projects'),
+                        for (final pr in cfg.projects)
+                          item(
+                            'project:${pr.id}',
+                            pr.name,
+                            ProjectLogo(file: logoFile(home, pr), platforms: pr.platforms, size: 22, fallback: AccentIcon(Icons.folder_outlined, c.blue)),
+                          ),
+                        SidebarRow(
+                          label: 'Add Project…',
+                          selected: false,
+                          color: c.blue,
+                          leading: SizedBox(width: 22, child: Icon(Icons.add_rounded, size: 20, color: c.blue)),
+                          onTap: _addProject,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const SidebarFooter(),
                 ],
               ),
             ),

@@ -76,7 +76,7 @@ class ProjectTalker extends _$ProjectTalker {
         .read(terminalsProvider.notifier)
         .open(
           TermInfo(title: 'Quarterdeck', action: 'Claude', detail: home.dir),
-          ['claude', '-n', 'Quarterdeck', '--session-id', id, '--append-system-prompt', system].map(_q).join(' '),
+          ['claude', '--session-id', id, '--append-system-prompt', system].map(_q).join(' '),
           home.dir,
           restore: ['claude', '--resume', id, '--append-system-prompt', system].map(_q).join(' '),
         );
@@ -110,7 +110,7 @@ class ProjectTalker extends _$ProjectTalker {
     ];
     final cmd = [
       'claude',
-      if (resume != null) ...['--resume', id] else ...['-n', '${project.name} talk', '--session-id', id],
+      if (resume != null) ...['--resume', id] else ...['--session-id', id],
       ...flags,
     ].map(_q).join(' ');
     await terms.open(

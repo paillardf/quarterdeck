@@ -276,8 +276,8 @@ class _Panel extends ConsumerWidget {
     final notifier = ref.read(terminalsProvider.notifier);
     final tabs = terms.tabs;
     void move(String dock) => ref.read(settingsProvider.notifier).save(cfg.copyWith(actions: cfg.actions.copyWith(terminalDock: dock)));
-    // The title Claude gave the session, where the tab's own says little.
-    String? titleOf(TermTab t) => t.info.sessionTitled && t.sessionId != null ? ref.watch(sessionProgressProvider(t.sessionId!)).value?.title : null;
+    // The title Claude gave the session: it names what the tab is about now.
+    String? titleOf(TermTab t) => t.sessionId == null ? null : ref.watch(sessionProgressProvider(t.sessionId!)).value?.title;
     final shortcut = Platform.isMacOS ? '⌘⇧T' : 'Ctrl+Shift+T';
     return Material(
       child: Column(
@@ -437,7 +437,7 @@ class _NewSession extends ConsumerWidget {
 }
 
 /// What a tab shows of its session. [session] is the title Claude gave it,
-/// shown in place of a detail that says little ("Talk about Acme").
+/// shown in place of the detail (the card's title), which moves to the tooltip.
 typedef TabData = ({int id, TermInfo info, String? session, String dir, bool exited, bool waiting, bool working});
 
 /// Background of the terminal, which the selected tab shares.

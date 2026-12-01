@@ -187,12 +187,12 @@ Future<(String, String?)> runAction(DeckCard c, CardAction a, DeckConfig cfg, De
       await f.writeAsString(promptFor(c, a));
       // A ticket gets its own worktree, named after its key.
       final tree = c.provider == 'jira' && _ticketKey.hasMatch(c.ref) && (workProject(c, cfg.projects)?.worktree ?? false) ? ' -w ${c.ref}' : '';
-      final name = c.ref.replaceAll(RegExp(r'[^A-Za-z0-9!#._-]'), '-');
+      // No -n: a session named on start gets no AI title, which its tab shows.
       final session = newSessionId();
       // Resumed where it ran: claude -w works in .claude/worktrees/<name>.
       final back = tree.isEmpty ? '' : 'cd ${_q(p.join('.claude', 'worktrees', c.ref))} 2>/dev/null; ';
       await openTerminal(
-        'claude$tree -n ${_q(name)} --session-id $session "\$(cat ${_q(f.path)})"',
+        'claude$tree --session-id $session "\$(cat ${_q(f.path)})"',
         dir,
         cfg.actions,
         terms,

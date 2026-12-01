@@ -98,7 +98,7 @@ class WorktreeTasks extends _$WorktreeTasks {
     final id = newSessionId();
     await ref
         .read(terminalsProvider.notifier)
-        .open(_info(project, branch, path), ['claude', '-n', branch, '--session-id', id].map(_q).join(' '), path, restore: 'claude --resume $id');
+        .open(_info(project, branch, path), ['claude', '--session-id', id].map(_q).join(' '), path, restore: 'claude --resume $id');
   }
 
   /// Back to [w]: its running tab, else its last Claude session.

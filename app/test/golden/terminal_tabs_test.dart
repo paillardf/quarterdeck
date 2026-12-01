@@ -1,6 +1,7 @@
 // The terminal tab strip: the selected tab runs into the terminal below it,
 // the others sit on a darker strip. One tab works, one waits for you, one has
-// ended, one is done (idle) and shows the title Claude gave its session.
+// ended, one is done (idle). The first and last show the title Claude gave
+// their session in place of the card's.
 import 'package:deck/state/terminals.dart';
 import 'package:deck/ui/terminals/terminal_panel.dart';
 import 'package:deck/ui/theme.dart';
@@ -20,7 +21,7 @@ void main() {
         (
           id: 1,
           info: TermInfo(title: '!952', action: 'Claude', detail: 'Paywall: restore purchases'),
-          session: null,
+          session: 'Restore purchases after reinstall',
           dir: '/tmp/a',
           exited: false,
           waiting: false,

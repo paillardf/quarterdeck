@@ -56,10 +56,6 @@ class TermInfo {
     return '/';
   }
 
-  /// [detail] only says where it runs ("Talk about Acme"), so the title
-  /// Claude gives the session says more. A card's or review's title wins.
-  bool get sessionTitled => cardKey == null || cardKey!.startsWith('talk:') || cardKey!.startsWith('tree:');
-
   Map<String, Object?> toJson() => {
     'title': title,
     'action': ?action,

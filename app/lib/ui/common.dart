@@ -1,6 +1,9 @@
 // Small helpers every screen shares: ask to confirm or for a line, show a toast, open a
 // file in the IDE, the compact button size, and markdown in the theme.
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:markdown_widget/markdown_widget.dart';
 
@@ -10,6 +13,9 @@ import 'map/sequence_view.dart' show OpenCode;
 import 'theme.dart';
 
 export 'map/sequence_view.dart' show OpenCode;
+
+/// ⌘ (Ctrl off macOS) is held: a click adds to the selection.
+bool addsToSelection() => Platform.isMacOS ? HardwareKeyboard.instance.isMetaPressed : HardwareKeyboard.instance.isControlPressed;
 
 /// Asks [title] with [text], Cancel and [action]. True when [action] is picked.
 Future<bool> confirm(BuildContext context, {required String title, required String text, required String action, bool destructive = false}) async =>

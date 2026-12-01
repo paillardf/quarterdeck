@@ -17,73 +17,114 @@ void main() {
   for (final b in Brightness.values) {
     testWidgets('terminal tabs, ${b.name}', (t) async {
       if (!fonts) return markTestSkipped('macOS fonts not found');
-      const tabs = <TabData>[
-        (
-          id: 1,
-          info: TermInfo(title: '!952', action: 'Claude', detail: 'Paywall: restore purchases'),
-          session: 'Restore purchases after reinstall',
-          dir: '/tmp/a',
-          exited: false,
-          waiting: false,
-          working: true,
-        ),
-        (
-          id: 2,
-          info: TermInfo(title: 'jira', action: 'Run', detail: 'Fetch at 18:49'),
-          session: null,
-          dir: '/tmp/b',
-          exited: false,
-          waiting: true,
-          working: false,
-        ),
-        (
-          id: 3,
-          info: TermInfo(title: 'AVPN-65', action: 'Draft', detail: 'Onboarding copy'),
-          session: null,
-          dir: '/tmp/c',
-          exited: true,
-          waiting: false,
-          working: false,
-        ),
-        (
-          id: 4,
-          info: TermInfo(title: 'vpn-ios', action: 'Talk', detail: 'Talk about Acme VPN'),
-          session: 'Fix the breadcrumb overflow on the map page',
-          dir: '/tmp/d',
-          exited: false,
-          waiting: false,
-          working: false,
-        ),
-      ];
-      t.view.physicalSize = const Size(1200, 160);
-      t.view.devicePixelRatio = 1;
-      addTearDown(t.view.reset);
-      await t.pumpWidget(
-        MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: deckTheme(b),
-          home: Scaffold(
-            body: Column(
-              children: [
-                TerminalTabStrip(
-                  tabs: tabs,
-                  current: 0,
-                  onSelect: (_) {},
-                  onClose: (_) {},
-                  onMove: (_, _) {},
-                  add: IconButton(onPressed: () {}, icon: const Icon(Icons.add_rounded, size: 18)),
-                  trailing: [IconButton(onPressed: () {}, icon: const Icon(Icons.more_vert_rounded, size: 18))],
-                ),
-                Expanded(
-                  child: ColoredBox(color: terminalBackground, child: const SizedBox.expand()),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-      await t.pump(const Duration(milliseconds: 400));
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/terminal_tabs_${b.name}.png'));
+      await strip(t, b, 'terminal_tabs_${b.name}');
     });
   }
+
+  // Symbiosis on VPN iOS: the Jira run and the Backend draft shrink to icons,
+  // the one that waits pulses orange. The selected draft shows in full, in its place. Narrower, they fold into one menu.
+  testWidgets('terminal tabs, symbiosis', (t) async {
+    if (!fonts) return markTestSkipped('macOS fonts not found');
+    await strip(t, Brightness.light, 'terminal_tabs_symbiosis', compact: {1, 2}, current: 2);
+  });
+  testWidgets('terminal tabs, symbiosis, folded', (t) async {
+    if (!fonts) return markTestSkipped('macOS fonts not found');
+    await strip(t, Brightness.light, 'terminal_tabs_symbiosis_folded', compact: {1, 2, 3}, width: 300);
+  });
+
+  // Full size: the rail of the projects that have tabs, VPN iOS picked.
+  testWidgets('terminal rail', (t) async {
+    if (!fonts) return markTestSkipped('macOS fonts not found');
+    await strip(t, Brightness.dark, 'terminal_rail', compact: {1, 2}, rail: true, height: 320);
+  });
+}
+
+Future<void> strip(
+  WidgetTester t,
+  Brightness b,
+  String name, {
+  Set<int> compact = const {},
+  int current = 0,
+  double width = 1200,
+  double height = 160,
+  bool rail = false,
+}) async {
+  const tabs = <TabData>[
+    (
+      id: 1,
+      info: TermInfo(title: '!952', action: 'Claude', detail: 'Paywall: restore purchases', project: 'vpn-ios'),
+      session: 'Restore purchases after reinstall',
+      dir: '/tmp/a',
+      exited: false,
+      waiting: false,
+      working: true,
+    ),
+    (id: 2, info: TermInfo(title: 'jira', action: 'Run', detail: 'Fetch at 18:49'), session: null, dir: '/tmp/b', exited: false, waiting: true, working: false),
+    (
+      id: 3,
+      info: TermInfo(title: 'API-65', action: 'Draft', detail: 'Rate limit copy', project: 'backend'),
+      session: null,
+      dir: '/tmp/c',
+      exited: true,
+      waiting: false,
+      working: false,
+    ),
+    (
+      id: 4,
+      info: TermInfo(title: 'vpn-ios', action: 'Talk', detail: 'Talk about Acme VPN', project: 'vpn-ios'),
+      session: 'Fix the breadcrumb overflow on the map page',
+      dir: '/tmp/d',
+      exited: false,
+      waiting: false,
+      working: false,
+    ),
+  ];
+  t.view.physicalSize = Size(width, height);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: deckTheme(b),
+      home: Scaffold(
+        body: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (rail)
+              ProjectRail(
+                projects: const [
+                  (key: 'vpn-ios', name: 'VPN iOS', logo: null, platforms: ['apple'], waiting: 0),
+                  (key: 'backend', name: 'Backend', logo: null, platforms: [], waiting: 0),
+                  (key: 'other', name: 'No project', logo: null, platforms: [], waiting: 1),
+                ],
+                selected: compact.isEmpty ? null : const {'vpn-ios'},
+                onAll: () {},
+                onPick: (_) {},
+              ),
+            Expanded(
+              child: Column(
+                children: [
+                  TerminalTabStrip(
+                    tabs: tabs,
+                    compact: compact,
+                    current: current,
+                    onSelect: (_) {},
+                    onClose: (_) {},
+                    onMove: (_, _) {},
+                    add: IconButton(onPressed: () {}, icon: const Icon(Icons.add_rounded, size: 18)),
+                    trailing: [IconButton(onPressed: () {}, icon: const Icon(Icons.more_vert_rounded, size: 18))],
+                  ),
+                  Expanded(
+                    child: ColoredBox(color: terminalBackground, child: const SizedBox.expand()),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  await t.pump(const Duration(milliseconds: 400));
+  await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
 }

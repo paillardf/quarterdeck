@@ -14,6 +14,8 @@ class UiMemory {
       panel = j['panel'] as bool? ?? false;
       places.addAll((j['places'] as Map? ?? const {}).cast());
       summaryNote = j['summaryNote'] as bool? ?? true;
+      symbiosis = j['symbiosis'] as bool? ?? false;
+      folded.addAll((j['folded'] as List? ?? const []).cast());
     } on Object {
       // Not saved yet, or unreadable: start on the board.
     }
@@ -32,6 +34,13 @@ class UiMemory {
 
   /// Publish review posts the summary note: the checkbox as last left.
   bool summaryNote = true;
+
+  /// The terminal shows the tabs of the project on screen in full, the
+  /// others as icons.
+  bool symbiosis = false;
+
+  /// Names of the project groups folded in the sidebar.
+  final folded = <String>{};
 
   void setLocation(Uri u) {
     if (u.toString() == location) return;
@@ -52,13 +61,33 @@ class UiMemory {
     _save();
   }
 
+  void setSymbiosis(bool on) {
+    if (on == symbiosis) return;
+    symbiosis = on;
+    _save();
+  }
+
+  void setFolded(String group, bool fold) {
+    if (!(fold ? folded.add(group) : folded.remove(group))) return;
+    _save();
+  }
+
   // Sync: a few bytes, and two writes in a row never interleave.
   void _save() {
     final f = _file;
     if (f == null) return;
     try {
       f.parent.createSync(recursive: true);
-      f.writeAsStringSync(jsonEncode({'location': location, 'panel': panel, 'places': places, 'summaryNote': summaryNote}));
+      f.writeAsStringSync(
+        jsonEncode({
+          'location': location,
+          'panel': panel,
+          'places': places,
+          'summaryNote': summaryNote,
+          'symbiosis': symbiosis,
+          'folded': [...folded],
+        }),
+      );
     } on FileSystemException {
       // Not worth an error: the next start opens on the board.
     }

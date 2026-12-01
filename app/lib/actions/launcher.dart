@@ -146,6 +146,7 @@ TermInfo _info(DeckCard c, String? action, DeckConfig cfg, DeckHome home) {
     cardKey: c.key,
     logo: p?.logo == null ? null : home.inState(p!.logo!),
     platforms: p?.platforms ?? const [],
+    project: p?.id,
   );
 }
 

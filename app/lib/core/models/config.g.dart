@@ -104,9 +104,15 @@ Map<String, dynamic> _$ActionsConfigToJson(_ActionsConfig instance) => <String, 
   'feedback': instance.feedback,
 };
 
+_ProjectGroup _$ProjectGroupFromJson(Map<String, dynamic> json) =>
+    _ProjectGroup(name: json['name'] as String, projects: (json['projects'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const []);
+
+Map<String, dynamic> _$ProjectGroupToJson(_ProjectGroup instance) => <String, dynamic>{'name': instance.name, 'projects': instance.projects};
+
 _DeckConfig _$DeckConfigFromJson(Map<String, dynamic> json) => _DeckConfig(
   providers: (json['providers'] as Map<String, dynamic>?)?.map((k, e) => MapEntry(k, ProviderConfig.fromJson(e as Map<String, dynamic>))) ?? const {},
   projects: (json['projects'] as List<dynamic>?)?.map((e) => ProjectConfig.fromJson(e as Map<String, dynamic>)).toList() ?? const [],
+  groups: (json['groups'] as List<dynamic>?)?.map((e) => ProjectGroup.fromJson(e as Map<String, dynamic>)).toList() ?? const [],
   claude: json['claude'] == null ? const ClaudeConfig() : ClaudeConfig.fromJson(json['claude'] as Map<String, dynamic>),
   actions: json['actions'] == null ? const ActionsConfig() : ActionsConfig.fromJson(json['actions'] as Map<String, dynamic>),
   gitBackup: json['gitBackup'] as bool? ?? true,
@@ -116,6 +122,7 @@ _DeckConfig _$DeckConfigFromJson(Map<String, dynamic> json) => _DeckConfig(
 Map<String, dynamic> _$DeckConfigToJson(_DeckConfig instance) => <String, dynamic>{
   'providers': instance.providers.map((k, e) => MapEntry(k, e.toJson())),
   'projects': instance.projects.map((e) => e.toJson()).toList(),
+  'groups': instance.groups.map((e) => e.toJson()).toList(),
   'claude': instance.claude.toJson(),
   'actions': instance.actions.toJson(),
   'gitBackup': instance.gitBackup,

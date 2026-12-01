@@ -1308,9 +1308,293 @@ as String,
 
 
 /// @nodoc
+mixin _$ProjectGroup {
+
+ String get name;/// Project ids.
+ List<String> get projects;
+/// Create a copy of ProjectGroup
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ProjectGroupCopyWith<ProjectGroup> get copyWith => _$ProjectGroupCopyWithImpl<ProjectGroup>(this as ProjectGroup, _$identity);
+
+  /// Serializes this ProjectGroup to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as ProjectGroup;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ProjectGroup&&(identical(other.name, _this.name) || other.name == _this.name)&&const DeepCollectionEquality().equals(other.projects, _this.projects));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as ProjectGroup;
+  return Object.hash(runtimeType,_this.name,const DeepCollectionEquality().hash(_this.projects));
+}
+
+@override
+String toString() {
+  final _this = this as ProjectGroup;
+  return 'ProjectGroup(name: ${_this.name}, projects: ${_this.projects})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ProjectGroupCopyWith<$Res>  {
+  factory $ProjectGroupCopyWith(ProjectGroup value, $Res Function(ProjectGroup) _then) = _$ProjectGroupCopyWithImpl;
+@useResult
+$Res call({
+ String name, List<String> projects
+});
+
+
+
+
+}
+/// @nodoc
+class _$ProjectGroupCopyWithImpl<$Res>
+    implements $ProjectGroupCopyWith<$Res> {
+  _$ProjectGroupCopyWithImpl(this._self, this._then);
+
+  final ProjectGroup _self;
+  final $Res Function(ProjectGroup) _then;
+
+/// Create a copy of ProjectGroup
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? projects = null,}) {
+  return _then(ProjectGroup(
+name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,projects: null == projects ? _self.projects : projects // ignore: cast_nullable_to_non_nullable
+as List<String>,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [ProjectGroup].
+extension ProjectGroupPatterns on ProjectGroup {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _ProjectGroup value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _ProjectGroup() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _ProjectGroup value)  $default,){
+final _that = this;
+switch (_that) {
+case _ProjectGroup():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _ProjectGroup value)?  $default,){
+final _that = this;
+switch (_that) {
+case _ProjectGroup() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  List<String> projects)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _ProjectGroup() when $default != null:
+return $default(_that.name,_that.projects);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  List<String> projects)  $default,) {final _that = this;
+switch (_that) {
+case _ProjectGroup():
+return $default(_that.name,_that.projects);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  List<String> projects)?  $default,) {final _that = this;
+switch (_that) {
+case _ProjectGroup() when $default != null:
+return $default(_that.name,_that.projects);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _ProjectGroup implements ProjectGroup {
+  const _ProjectGroup({required this.name,  List<String> projects = const []}): _projects = projects;
+  factory _ProjectGroup.fromJson(Map<String, dynamic> json) => _$ProjectGroupFromJson(json);
+
+@override final  String name;
+/// Project ids.
+ final  List<String> _projects;
+/// Project ids.
+@override@JsonKey() List<String> get projects {
+  if (_projects is EqualUnmodifiableListView) return _projects;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_projects);
+}
+
+
+/// Create a copy of ProjectGroup
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$ProjectGroupCopyWith<_ProjectGroup> get copyWith => __$ProjectGroupCopyWithImpl<_ProjectGroup>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$ProjectGroupToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ProjectGroup&&(identical(other.name, name) || other.name == name)&&const DeepCollectionEquality().equals(other.projects, _projects));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,name,const DeepCollectionEquality().hash(_projects));
+}
+
+@override
+String toString() {
+    return 'ProjectGroup(name: $name, projects: $projects)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$ProjectGroupCopyWith<$Res> implements $ProjectGroupCopyWith<$Res> {
+  factory _$ProjectGroupCopyWith(_ProjectGroup value, $Res Function(_ProjectGroup) _then) = __$ProjectGroupCopyWithImpl;
+@override @useResult
+$Res call({
+ String name, List<String> projects
+});
+
+
+
+
+}
+/// @nodoc
+class __$ProjectGroupCopyWithImpl<$Res>
+    implements _$ProjectGroupCopyWith<$Res> {
+  __$ProjectGroupCopyWithImpl(this._self, this._then);
+
+  final _ProjectGroup _self;
+  final $Res Function(_ProjectGroup) _then;
+
+/// Create a copy of ProjectGroup
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? projects = null,}) {
+  return _then(_ProjectGroup(
+name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,projects: null == projects ? _self._projects : projects // ignore: cast_nullable_to_non_nullable
+as List<String>,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$DeckConfig {
 
- Map<String, ProviderConfig> get providers; List<ProjectConfig> get projects; ClaudeConfig get claude; ActionsConfig get actions;/// Commit state changes to the git repo in the Deck folder.
+ Map<String, ProviderConfig> get providers; List<ProjectConfig> get projects;/// Named sets of projects (work, personal...): headers in the sidebar,
+/// and a click on one filters the board to all of its projects.
+ List<ProjectGroup> get groups; ClaudeConfig get claude; ActionsConfig get actions;/// Commit state changes to the git repo in the Deck folder.
  bool get gitBackup;/// Look for a newer release on GitHub at start and once a day.
  bool get checkUpdates;
 /// Create a copy of DeckConfig
@@ -1326,20 +1610,20 @@ $DeckConfigCopyWith<DeckConfig> get copyWith => _$DeckConfigCopyWithImpl<DeckCon
 @override
 bool operator ==(Object other) {
   final _this = this as DeckConfig;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DeckConfig&&const DeepCollectionEquality().equals(other.providers, _this.providers)&&const DeepCollectionEquality().equals(other.projects, _this.projects)&&(identical(other.claude, _this.claude) || other.claude == _this.claude)&&(identical(other.actions, _this.actions) || other.actions == _this.actions)&&(identical(other.gitBackup, _this.gitBackup) || other.gitBackup == _this.gitBackup)&&(identical(other.checkUpdates, _this.checkUpdates) || other.checkUpdates == _this.checkUpdates));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DeckConfig&&const DeepCollectionEquality().equals(other.providers, _this.providers)&&const DeepCollectionEquality().equals(other.projects, _this.projects)&&const DeepCollectionEquality().equals(other.groups, _this.groups)&&(identical(other.claude, _this.claude) || other.claude == _this.claude)&&(identical(other.actions, _this.actions) || other.actions == _this.actions)&&(identical(other.gitBackup, _this.gitBackup) || other.gitBackup == _this.gitBackup)&&(identical(other.checkUpdates, _this.checkUpdates) || other.checkUpdates == _this.checkUpdates));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as DeckConfig;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.providers),const DeepCollectionEquality().hash(_this.projects),_this.claude,_this.actions,_this.gitBackup,_this.checkUpdates);
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.providers),const DeepCollectionEquality().hash(_this.projects),const DeepCollectionEquality().hash(_this.groups),_this.claude,_this.actions,_this.gitBackup,_this.checkUpdates);
 }
 
 @override
 String toString() {
   final _this = this as DeckConfig;
-  return 'DeckConfig(providers: ${_this.providers}, projects: ${_this.projects}, claude: ${_this.claude}, actions: ${_this.actions}, gitBackup: ${_this.gitBackup}, checkUpdates: ${_this.checkUpdates})';
+  return 'DeckConfig(providers: ${_this.providers}, projects: ${_this.projects}, groups: ${_this.groups}, claude: ${_this.claude}, actions: ${_this.actions}, gitBackup: ${_this.gitBackup}, checkUpdates: ${_this.checkUpdates})';
 }
 
 
@@ -1350,7 +1634,7 @@ abstract mixin class $DeckConfigCopyWith<$Res>  {
   factory $DeckConfigCopyWith(DeckConfig value, $Res Function(DeckConfig) _then) = _$DeckConfigCopyWithImpl;
 @useResult
 $Res call({
- Map<String, ProviderConfig> providers, List<ProjectConfig> projects, ClaudeConfig claude, ActionsConfig actions, bool gitBackup, bool checkUpdates
+ Map<String, ProviderConfig> providers, List<ProjectConfig> projects, List<ProjectGroup> groups, ClaudeConfig claude, ActionsConfig actions, bool gitBackup, bool checkUpdates
 });
 
 
@@ -1367,11 +1651,12 @@ class _$DeckConfigCopyWithImpl<$Res>
 
 /// Create a copy of DeckConfig
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? providers = null,Object? projects = null,Object? claude = null,Object? actions = null,Object? gitBackup = null,Object? checkUpdates = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? providers = null,Object? projects = null,Object? groups = null,Object? claude = null,Object? actions = null,Object? gitBackup = null,Object? checkUpdates = null,}) {
   return _then(DeckConfig(
 providers: null == providers ? _self.providers : providers // ignore: cast_nullable_to_non_nullable
 as Map<String, ProviderConfig>,projects: null == projects ? _self.projects : projects // ignore: cast_nullable_to_non_nullable
-as List<ProjectConfig>,claude: null == claude ? _self.claude : claude // ignore: cast_nullable_to_non_nullable
+as List<ProjectConfig>,groups: null == groups ? _self.groups : groups // ignore: cast_nullable_to_non_nullable
+as List<ProjectGroup>,claude: null == claude ? _self.claude : claude // ignore: cast_nullable_to_non_nullable
 as ClaudeConfig,actions: null == actions ? _self.actions : actions // ignore: cast_nullable_to_non_nullable
 as ActionsConfig,gitBackup: null == gitBackup ? _self.gitBackup : gitBackup // ignore: cast_nullable_to_non_nullable
 as bool,checkUpdates: null == checkUpdates ? _self.checkUpdates : checkUpdates // ignore: cast_nullable_to_non_nullable
@@ -1478,10 +1763,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Map<String, ProviderConfig> providers,  List<ProjectConfig> projects,  ClaudeConfig claude,  ActionsConfig actions,  bool gitBackup,  bool checkUpdates)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Map<String, ProviderConfig> providers,  List<ProjectConfig> projects,  List<ProjectGroup> groups,  ClaudeConfig claude,  ActionsConfig actions,  bool gitBackup,  bool checkUpdates)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _DeckConfig() when $default != null:
-return $default(_that.providers,_that.projects,_that.claude,_that.actions,_that.gitBackup,_that.checkUpdates);case _:
+return $default(_that.providers,_that.projects,_that.groups,_that.claude,_that.actions,_that.gitBackup,_that.checkUpdates);case _:
   return orElse();
 
 }
@@ -1499,10 +1784,10 @@ return $default(_that.providers,_that.projects,_that.claude,_that.actions,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Map<String, ProviderConfig> providers,  List<ProjectConfig> projects,  ClaudeConfig claude,  ActionsConfig actions,  bool gitBackup,  bool checkUpdates)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Map<String, ProviderConfig> providers,  List<ProjectConfig> projects,  List<ProjectGroup> groups,  ClaudeConfig claude,  ActionsConfig actions,  bool gitBackup,  bool checkUpdates)  $default,) {final _that = this;
 switch (_that) {
 case _DeckConfig():
-return $default(_that.providers,_that.projects,_that.claude,_that.actions,_that.gitBackup,_that.checkUpdates);case _:
+return $default(_that.providers,_that.projects,_that.groups,_that.claude,_that.actions,_that.gitBackup,_that.checkUpdates);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1519,10 +1804,10 @@ return $default(_that.providers,_that.projects,_that.claude,_that.actions,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Map<String, ProviderConfig> providers,  List<ProjectConfig> projects,  ClaudeConfig claude,  ActionsConfig actions,  bool gitBackup,  bool checkUpdates)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Map<String, ProviderConfig> providers,  List<ProjectConfig> projects,  List<ProjectGroup> groups,  ClaudeConfig claude,  ActionsConfig actions,  bool gitBackup,  bool checkUpdates)?  $default,) {final _that = this;
 switch (_that) {
 case _DeckConfig() when $default != null:
-return $default(_that.providers,_that.projects,_that.claude,_that.actions,_that.gitBackup,_that.checkUpdates);case _:
+return $default(_that.providers,_that.projects,_that.groups,_that.claude,_that.actions,_that.gitBackup,_that.checkUpdates);case _:
   return null;
 
 }
@@ -1534,7 +1819,7 @@ return $default(_that.providers,_that.projects,_that.claude,_that.actions,_that.
 @JsonSerializable()
 
 class _DeckConfig implements DeckConfig {
-  const _DeckConfig({ Map<String, ProviderConfig> providers = const {},  List<ProjectConfig> projects = const [], this.claude = const ClaudeConfig(), this.actions = const ActionsConfig(), this.gitBackup = true, this.checkUpdates = true}): _providers = providers,_projects = projects;
+  const _DeckConfig({ Map<String, ProviderConfig> providers = const {},  List<ProjectConfig> projects = const [],  List<ProjectGroup> groups = const [], this.claude = const ClaudeConfig(), this.actions = const ActionsConfig(), this.gitBackup = true, this.checkUpdates = true}): _providers = providers,_projects = projects,_groups = groups;
   factory _DeckConfig.fromJson(Map<String, dynamic> json) => _$DeckConfigFromJson(json);
 
  final  Map<String, ProviderConfig> _providers;
@@ -1549,6 +1834,17 @@ class _DeckConfig implements DeckConfig {
   if (_projects is EqualUnmodifiableListView) return _projects;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(_projects);
+}
+
+/// Named sets of projects (work, personal...): headers in the sidebar,
+/// and a click on one filters the board to all of its projects.
+ final  List<ProjectGroup> _groups;
+/// Named sets of projects (work, personal...): headers in the sidebar,
+/// and a click on one filters the board to all of its projects.
+@override@JsonKey() List<ProjectGroup> get groups {
+  if (_groups is EqualUnmodifiableListView) return _groups;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_groups);
 }
 
 @override@JsonKey() final  ClaudeConfig claude;
@@ -1571,18 +1867,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DeckConfig&&const DeepCollectionEquality().equals(other.providers, _providers)&&const DeepCollectionEquality().equals(other.projects, _projects)&&(identical(other.claude, claude) || other.claude == claude)&&(identical(other.actions, actions) || other.actions == actions)&&(identical(other.gitBackup, gitBackup) || other.gitBackup == gitBackup)&&(identical(other.checkUpdates, checkUpdates) || other.checkUpdates == checkUpdates));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DeckConfig&&const DeepCollectionEquality().equals(other.providers, _providers)&&const DeepCollectionEquality().equals(other.projects, _projects)&&const DeepCollectionEquality().equals(other.groups, _groups)&&(identical(other.claude, claude) || other.claude == claude)&&(identical(other.actions, actions) || other.actions == actions)&&(identical(other.gitBackup, gitBackup) || other.gitBackup == gitBackup)&&(identical(other.checkUpdates, checkUpdates) || other.checkUpdates == checkUpdates));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_providers),const DeepCollectionEquality().hash(_projects),claude,actions,gitBackup,checkUpdates);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_providers),const DeepCollectionEquality().hash(_projects),const DeepCollectionEquality().hash(_groups),claude,actions,gitBackup,checkUpdates);
 }
 
 @override
 String toString() {
-    return 'DeckConfig(providers: $providers, projects: $projects, claude: $claude, actions: $actions, gitBackup: $gitBackup, checkUpdates: $checkUpdates)';
+    return 'DeckConfig(providers: $providers, projects: $projects, groups: $groups, claude: $claude, actions: $actions, gitBackup: $gitBackup, checkUpdates: $checkUpdates)';
 }
 
 
@@ -1593,7 +1889,7 @@ abstract mixin class _$DeckConfigCopyWith<$Res> implements $DeckConfigCopyWith<$
   factory _$DeckConfigCopyWith(_DeckConfig value, $Res Function(_DeckConfig) _then) = __$DeckConfigCopyWithImpl;
 @override @useResult
 $Res call({
- Map<String, ProviderConfig> providers, List<ProjectConfig> projects, ClaudeConfig claude, ActionsConfig actions, bool gitBackup, bool checkUpdates
+ Map<String, ProviderConfig> providers, List<ProjectConfig> projects, List<ProjectGroup> groups, ClaudeConfig claude, ActionsConfig actions, bool gitBackup, bool checkUpdates
 });
 
 
@@ -1610,11 +1906,12 @@ class __$DeckConfigCopyWithImpl<$Res>
 
 /// Create a copy of DeckConfig
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? providers = null,Object? projects = null,Object? claude = null,Object? actions = null,Object? gitBackup = null,Object? checkUpdates = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? providers = null,Object? projects = null,Object? groups = null,Object? claude = null,Object? actions = null,Object? gitBackup = null,Object? checkUpdates = null,}) {
   return _then(_DeckConfig(
 providers: null == providers ? _self._providers : providers // ignore: cast_nullable_to_non_nullable
 as Map<String, ProviderConfig>,projects: null == projects ? _self._projects : projects // ignore: cast_nullable_to_non_nullable
-as List<ProjectConfig>,claude: null == claude ? _self.claude : claude // ignore: cast_nullable_to_non_nullable
+as List<ProjectConfig>,groups: null == groups ? _self._groups : groups // ignore: cast_nullable_to_non_nullable
+as List<ProjectGroup>,claude: null == claude ? _self.claude : claude // ignore: cast_nullable_to_non_nullable
 as ClaudeConfig,actions: null == actions ? _self.actions : actions // ignore: cast_nullable_to_non_nullable
 as ActionsConfig,gitBackup: null == gitBackup ? _self.gitBackup : gitBackup // ignore: cast_nullable_to_non_nullable
 as bool,checkUpdates: null == checkUpdates ? _self.checkUpdates : checkUpdates // ignore: cast_nullable_to_non_nullable

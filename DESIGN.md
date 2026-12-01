@@ -243,8 +243,9 @@ macOS but needs an appcast and covers one platform.
 the tools a background session asks for were banners on the board only, so
 on a review or in Settings they waited unseen and asks timed out. They now
 float top right over every screen (`NoticeLayer`, in the router shell), with
-toasts for sessions that end (review ready, map done, a run failed). A bell
-beside the Terminals pill opens the list since Deck started. A permission
+toasts for sessions that end (review ready, map done, a run failed).
+Notifications at the foot of every sidebar opens the list since Deck started
+(it was a bell beside the Terminals pill until Symbiosis took that place). A permission
 ask has Always Allow: you edit the suggested rule (`Bash(rtk git diff:*)`),
 it joins Settings > Claude > Allowed tools, which every background session
 gets. Every ask is logged in `cache/permission_asks.jsonl`; Settings lists
@@ -403,6 +404,25 @@ board. The selected tab has a blue line on top; a waiting tab no longer fills
 orange (it read as selected), only its icon pulses and its name turns orange.
 Talks, worktrees and the Deck session show the title Claude gives the session
 (`ai-title`) in place of "Talk about Acme"; a card or review keeps its title.
+
+**Symbiosis and project groups (2026-12-01).** Like Xcode's old Symbiosis
+mode, the terminal follows the project on screen. With it on (the switch
+beside the Terminals pill, remembered in `cache/ui.json`, off at first), the
+tabs of the project you are in show in full and the others shrink to their
+project's logo with a state dot, after a separator; past a third of the strip
+they fold into one "n more" menu. The context is the screen, not a separate
+selection: a project page (or a review in it) is that project, the board
+filtered by projects is those projects, the plain board and Settings are all
+of them. Each tab now records its project (`TermInfo.project`); older saved
+tabs fall back to the project their page names, and tabs of no project (a
+fetch run, a card with no project) count as `other`, like the board filter.
+Entering a project brings its tab forward. At full size the sidebar is
+hidden, so a rail of the projects that have tabs stands in: a click goes to
+that project, ⌘-click adds it to the board filter, All turns Symbiosis off.
+Groups (Work, Personal...) live in `deck.json` (`groups`): headers in the
+board's Projects, projects dragged between them or moved with a right click.
+A click on a group filters the board to all of its projects, which is how
+several projects share the context; ⌘-click on a project adds one.
 
 **Talk about a project in the terminal panel (2026-11-03).** "Talk about
 <project>" sits in the project sidebar, so every project page has it, with

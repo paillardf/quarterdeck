@@ -95,7 +95,7 @@ final class ProjectTalkerProvider extends $NotifierProvider<ProjectTalker, void>
   }
 }
 
-String _$projectTalkerHash() => r'f2beb65863a43b03584bc61dbb561ee352ce534d';
+String _$projectTalkerHash() => r'8b866e6b3ea1e402de8a038bcaee14ff0208f98c';
 
 abstract class _$ProjectTalker extends $Notifier<void> {
   void build();

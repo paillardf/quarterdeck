@@ -10,14 +10,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:xterm2/xterm.dart';
 
+import '../../core/projects.dart' show otherProject;
+import '../../state/board_filter.dart';
 import '../../state/project_info.dart' show logoFile;
 import '../../state/project_talks.dart';
 import '../../state/sessions.dart';
 import '../../state/terminals.dart';
 import '../../core/models/config.dart';
 import '../../state/settings.dart';
-import '../notices/notice_layer.dart';
+import '../../state/symbiosis.dart';
 import '../project/project_logo.dart';
+import '../project/project_screen.dart' show goProject;
 import '../common.dart';
 import '../theme.dart';
 
@@ -72,6 +75,14 @@ class _TerminalDockState extends ConsumerState<TerminalDock> {
     final right = cfg.actions.terminalDock == 'right';
     final terms = ref.watch(terminalsProvider);
     final notifier = ref.read(terminalsProvider.notifier);
+    // Into a project with Symbiosis on: its tab comes forward, if it has one.
+    ref.listen(symbiosisContextProvider, (_, ctx) {
+      final t = ref.read(terminalsProvider);
+      bool inside(TermTab x) => ctx!.contains(tabProject(x.info, x.dir, cfg.projects));
+      if (ctx == null || t.selected == null || inside(t.selected!)) return;
+      final i = t.tabs.indexWhere(inside);
+      if (i >= 0) notifier.select(i);
+    });
     return LayoutBuilder(
       builder: (context, box) {
         final total = right ? box.maxWidth : box.maxHeight;
@@ -121,15 +132,11 @@ class _TerminalDockState extends ConsumerState<TerminalDock> {
           at = total - _EdgePill.thickness - 4;
           pill = _ShowPill(right: right, tabs: terms.tabs.length, waiting: terms.waitingCount, onTap: notifier.toggle);
         }
-        // The notification bell rides beside the pill, on every screen.
+        // The Symbiosis switch rides beside the pill, on every screen.
         final pills = Flex(
           direction: right ? Axis.vertical : Axis.horizontal,
           mainAxisSize: MainAxisSize.min,
-          children: [
-            const NoticeBell(height: _EdgePill.thickness),
-            const SizedBox(width: 6, height: 6),
-            pill,
-          ],
+          children: [const _SymbiosisPill(), const SizedBox(width: 6, height: 6), pill],
         );
         return Stack(
           children: [
@@ -207,6 +214,36 @@ class _ShowPill extends StatelessWidget {
   }
 }
 
+/// Turns Symbiosis on or off: with it on, the tabs of the project on screen
+/// show in full and the others shrink to icons. Blue while on.
+class _SymbiosisPill extends ConsumerWidget {
+  const _SymbiosisPill();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.c, on = ref.watch(symbiosisProvider);
+    return Tooltip(
+      message: on
+          ? 'Symbiosis is on: the tabs of the project on screen show in full, the others as icons. Click to show them all.'
+          : 'Symbiosis: show the tabs of the project on screen in full, the others as icons',
+      waitDuration: const Duration(milliseconds: 500),
+      child: Material(
+        color: on ? c.blue.withValues(alpha: .14) : c.card,
+        shape: StadiumBorder(side: BorderSide(color: on ? c.blue : c.sep)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: ref.read(symbiosisProvider.notifier).toggle,
+          child: SizedBox(
+            height: _EdgePill.thickness,
+            width: _EdgePill.thickness + 8,
+            child: Icon(Icons.join_inner_rounded, size: 14, color: on ? c.blue : c.label2),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Thickness of the drag edge between the content and the panel.
 const _edge = 5.0;
 
@@ -275,71 +312,222 @@ class _Panel extends ConsumerWidget {
     final terms = ref.watch(terminalsProvider);
     final notifier = ref.read(terminalsProvider.notifier);
     final tabs = terms.tabs;
+    final ctx = ref.watch(symbiosisContextProvider);
+    String projectOf(TermTab t) => tabProject(t.info, t.dir, cfg.projects);
     void move(String dock) => ref.read(settingsProvider.notifier).save(cfg.copyWith(actions: cfg.actions.copyWith(terminalDock: dock)));
     // The title Claude gave the session: it names what the tab is about now.
     String? titleOf(TermTab t) => t.sessionId == null ? null : ref.watch(sessionProgressProvider(t.sessionId!)).value?.title;
     final shortcut = Platform.isMacOS ? '⌘⇧T' : 'Ctrl+Shift+T';
-    return Material(
-      child: Column(
-        children: [
-          TerminalTabStrip(
-            tabs: [for (final t in tabs) (id: t.id, info: t.info, session: titleOf(t), dir: t.dir, exited: t.exited, waiting: t.waiting, working: t.working)],
-            current: terms.current,
-            onSelect: notifier.select,
-            onClose: notifier.close,
-            onMove: notifier.move,
-            onOpen: (i) {
-              if (tabs[i].info.route case final r?) context.go(r);
-            },
-            add: _NewSession(cfg: cfg, project: project),
-            trailing: [
-              if (terms.closed.isNotEmpty)
-                PopupMenuButton<int>(
-                  tooltip: 'Reopen a closed tab ($shortcut)',
-                  icon: const Icon(Icons.history_rounded, size: 18),
-                  onSelected: notifier.reopen,
-                  itemBuilder: (_) => [
-                    for (final (i, c) in terms.closed.indexed)
-                      PopupMenuItem(
-                        value: i,
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          title: Text([c.info.title, ?c.info.action].join(' · ')),
-                          subtitle: c.info.detail == null ? null : Text(c.info.detail!, overflow: TextOverflow.ellipsis),
-                          trailing: i == 0 ? Text(shortcut, style: context.t.bodySmall) : null,
-                        ),
-                      ),
-                  ],
-                ),
-              PopupMenuButton<String>(
-                tooltip: 'Move to',
-                icon: const Icon(Icons.more_vert_rounded, size: 18),
-                onSelected: move,
+    final data = [for (final t in tabs) (id: t.id, info: t.info, session: titleOf(t), dir: t.dir, exited: t.exited, waiting: t.waiting, working: t.working)];
+    final column = Column(
+      children: [
+        TerminalTabStrip(
+          tabs: data,
+          compact: {
+            if (ctx != null)
+              for (final (i, t) in tabs.indexed)
+                if (!ctx.contains(projectOf(t))) i,
+          },
+          current: terms.current,
+          onSelect: notifier.select,
+          onClose: notifier.close,
+          onMove: notifier.move,
+          onOpen: (i) {
+            if (tabs[i].info.route case final r?) context.go(r);
+          },
+          add: _NewSession(cfg: cfg, project: project),
+          trailing: [
+            if (terms.closed.isNotEmpty)
+              PopupMenuButton<int>(
+                tooltip: 'Reopen a closed tab ($shortcut)',
+                icon: const Icon(Icons.history_rounded, size: 18),
+                onSelected: notifier.reopen,
                 itemBuilder: (_) => [
-                  CheckedPopupMenuItem(value: 'bottom', checked: !right, child: const Text('Dock at the bottom')),
-                  CheckedPopupMenuItem(value: 'right', checked: right, child: const Text('Dock on the right')),
+                  for (final (i, c) in terms.closed.indexed)
+                    PopupMenuItem(
+                      value: i,
+                      child: ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text([c.info.title, ?c.info.action].join(' · ')),
+                        subtitle: c.info.detail == null ? null : Text(c.info.detail!, overflow: TextOverflow.ellipsis),
+                        trailing: i == 0 ? Text(shortcut, style: context.t.bodySmall) : null,
+                      ),
+                    ),
                 ],
               ),
-            ],
-          ),
-          Expanded(
-            child: tabs.isEmpty
-                ? ColoredBox(
-                    color: terminalBackground,
-                    child: Center(
-                      child: Text('No session running. Start one with +.', style: context.t.bodyMedium!.copyWith(color: DeckColors.dark.label2)),
-                    ),
-                  )
-                : IndexedStack(
-                    index: terms.current,
-                    children: [for (final t in tabs) _View(key: ObjectKey(t), tab: t)],
+            PopupMenuButton<String>(
+              tooltip: 'Move to',
+              icon: const Icon(Icons.more_vert_rounded, size: 18),
+              onSelected: move,
+              itemBuilder: (_) => [
+                CheckedPopupMenuItem(value: 'bottom', checked: !right, child: const Text('Dock at the bottom')),
+                CheckedPopupMenuItem(value: 'right', checked: right, child: const Text('Dock on the right')),
+              ],
+            ),
+          ],
+        ),
+        Expanded(
+          child: tabs.isEmpty
+              ? ColoredBox(
+                  color: terminalBackground,
+                  child: Center(
+                    child: Text('No session running. Start one with +.', style: context.t.bodyMedium!.copyWith(color: DeckColors.dark.label2)),
                   ),
+                )
+              : IndexedStack(
+                  index: terms.current,
+                  children: [for (final t in tabs) _View(key: ObjectKey(t), tab: t)],
+                ),
+        ),
+      ],
+    );
+    if (!terms.full || tabs.isEmpty) return Material(child: column);
+    // Full size hides the sidebar: a column of the projects that have tabs
+    // stands in for it, to pick whose tabs show in full.
+    final cfgProjects = {for (final p in cfg.projects) p.id: p};
+    final keys = {for (final t in tabs) projectOf(t)};
+    final home = ref.watch(homeProvider);
+    final symbiosis = ref.read(symbiosisProvider.notifier);
+    final filter = ref.read(boardFilterStateProvider.notifier);
+    void pick(String key) {
+      final f = ref.read(boardFilterStateProvider);
+      symbiosis.set(true);
+      if (addsToSelection()) {
+        final now = {...?ref.read(symbiosisContextProvider)};
+        filter.set(f.copyWith(projects: now.contains(key) ? (now..remove(key)) : (now..add(key))));
+        context.go('/');
+      } else if (cfgProjects.containsKey(key)) {
+        goProject(context, key);
+      } else {
+        filter.set(f.copyWith(projects: {key}));
+        context.go('/');
+      }
+    }
+
+    return Material(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ProjectRail(
+            projects: [
+              for (final p in cfg.projects)
+                if (keys.contains(p.id))
+                  (
+                    key: p.id,
+                    name: p.name,
+                    logo: logoFile(home, p),
+                    platforms: p.platforms,
+                    waiting: tabs.where((t) => t.waiting && projectOf(t) == p.id).length,
+                  ),
+              if (keys.any((k) => !cfgProjects.containsKey(k)))
+                (
+                  key: otherProject,
+                  name: 'No project',
+                  logo: null,
+                  platforms: const <String>[],
+                  waiting: tabs.where((t) => t.waiting && !cfgProjects.containsKey(projectOf(t))).length,
+                ),
+            ],
+            selected: ctx,
+            onAll: () => symbiosis.set(false),
+            onPick: pick,
           ),
+          Expanded(child: column),
         ],
       ),
     );
   }
+}
+
+/// One project in the [ProjectRail].
+typedef RailProject = ({String key, String name, String? logo, List<String> platforms, int waiting});
+
+/// The icon column on the left of the full size terminal: All, then the
+/// logos of the projects that have tabs. A click shows that project's tabs in
+/// full (it turns Symbiosis on), ⌘-click adds one. Always dark, like the tabs.
+class ProjectRail extends StatelessWidget {
+  const ProjectRail({super.key, required this.projects, required this.selected, required this.onAll, required this.onPick});
+  final List<RailProject> projects;
+
+  /// The projects whose tabs show in full. Null: all of them.
+  final Set<String>? selected;
+  final VoidCallback onAll;
+  final void Function(String key) onPick;
+
+  @override
+  Widget build(BuildContext context) => Theme(
+    data: deckTheme(Brightness.dark),
+    child: Builder(
+      builder: (context) {
+        final c = context.c;
+        Widget item({required String tip, required bool on, required Widget icon, required VoidCallback onTap, int waiting = 0}) => Tooltip(
+          message: tip,
+          waitDuration: const Duration(milliseconds: 500),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Material(
+              color: on ? terminalBackground : Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+                side: BorderSide(color: on ? c.blue : Colors.transparent, width: 1.5),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                child: SizedBox.square(
+                  dimension: 38,
+                  child: Badge(
+                    isLabelVisible: waiting > 0,
+                    backgroundColor: c.orange,
+                    label: Text('$waiting'),
+                    offset: const Offset(-2, 2),
+                    child: Center(child: icon),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        return ColoredBox(
+          color: _stripBackground,
+          child: SizedBox(
+            width: 50,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                children: [
+                  item(
+                    tip: 'All tabs in full',
+                    on: selected == null,
+                    icon: Icon(Icons.apps_rounded, size: 20, color: selected == null ? c.label : c.label2),
+                    onTap: onAll,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    child: Divider(height: 1, color: c.sep),
+                  ),
+                  for (final p in projects)
+                    item(
+                      tip: '${p.name}\n${Platform.isMacOS ? '⌘' : 'Ctrl'}-click to add it',
+                      on: selected?.contains(p.key) ?? false,
+                      waiting: p.waiting,
+                      onTap: () => onPick(p.key),
+                      icon: ProjectLogo(
+                        file: p.logo,
+                        platforms: p.platforms,
+                        size: 24,
+                        fallback: Icon(p.key == otherProject ? Icons.terminal_rounded : Icons.folder_outlined, size: 20, color: c.label2),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
 }
 
 /// What a double click on a tab goes to, for [route].
@@ -464,9 +652,15 @@ class TerminalTabStrip extends StatelessWidget {
     this.onOpen,
     this.add,
     this.trailing = const [],
+    this.compact = const {},
   });
   final List<TabData> tabs;
   final int current;
+
+  /// Indexes of the tabs shown as icons after the others (Symbiosis): they
+  /// belong to another project than the one on screen. Too many to fit fold
+  /// into one menu. The selected one shows in full, in its place.
+  final Set<int> compact;
   final void Function(int) onSelect, onClose;
 
   /// Tab `from` dragged to index `to`, counted once it left its place.
@@ -479,65 +673,296 @@ class TerminalTabStrip extends StatelessWidget {
   final Widget? add;
   final List<Widget> trailing;
 
+  /// Width of a tab shown as an icon.
+  static const _iconWidth = 40.0;
+
   @override
-  Widget build(BuildContext context) => Theme(
-    data: deckTheme(Brightness.dark),
-    child: ColoredBox(
-      color: _stripBackground,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(left: 6, top: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Flexible(
-                    child: SizedBox(
-                      height: _tabHeight,
-                      child: ReorderableListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        shrinkWrap: true,
-                        buildDefaultDragHandles: false,
-                        itemCount: tabs.length,
-                        onReorder: (from, to) => onMove(from, to > from ? to - 1 : to),
-                        proxyDecorator: (child, _, _) => Material(
-                          color: const Color(0xFF2A2A2A),
-                          elevation: 6,
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
-                          child: child,
-                        ),
-                        itemBuilder: (_, i) => ReorderableDragStartListener(
-                          key: ValueKey(tabs[i].id),
-                          index: i,
-                          child: Padding(
-                            padding: const EdgeInsets.only(right: 2),
-                            child: _Tab(
-                              tab: tabs[i],
-                              selected: i == current,
-                              onTap: () => onSelect(i),
-                              onOpen: onOpen == null || tabs[i].info.route == null ? null : () => onOpen!(i),
-                              onClose: () => onClose(i),
+  Widget build(BuildContext context) {
+    // The tabs in full, by index in [tabs]; a drag among them moves them
+    // around the icons too.
+    final full = [
+      for (var i = 0; i < tabs.length; i++)
+        if (!compact.contains(i)) i,
+    ];
+    final icons = [
+      for (var i = 0; i < tabs.length; i++)
+        if (compact.contains(i)) i,
+    ];
+    Widget tab(int i) => _Tab(
+      tab: tabs[i],
+      selected: i == current,
+      onTap: () => onSelect(i),
+      onOpen: onOpen == null || tabs[i].info.route == null ? null : () => onOpen!(i),
+      onClose: () => onClose(i),
+    );
+    void reorder(int from, int to) {
+      final g = full[from];
+      final rest = [...full]..removeAt(from);
+      if (rest.isEmpty) return;
+      // To the place of the tab now at [to], or after the last one.
+      final at = to < rest.length ? rest[to] : rest.last + 1;
+      onMove(g, at > g ? at - 1 : at);
+    }
+
+    return Theme(
+      data: deckTheme(Brightness.dark),
+      child: ColoredBox(
+        color: _stripBackground,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            // The icons take at most a third of the strip, then fold.
+            final fit = (box.maxWidth / 3 / _iconWidth).floor().clamp(1, 99);
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 6, top: 6),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Flexible(
+                          child: SizedBox(
+                            height: _tabHeight,
+                            child: ReorderableListView.builder(
+                              scrollDirection: Axis.horizontal,
+                              shrinkWrap: true,
+                              buildDefaultDragHandles: false,
+                              itemCount: full.length,
+                              onReorder: (from, to) => reorder(from, to > from ? to - 1 : to),
+                              proxyDecorator: (child, _, _) => Material(
+                                color: const Color(0xFF2A2A2A),
+                                elevation: 6,
+                                borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+                                child: child,
+                              ),
+                              itemBuilder: (_, k) {
+                                final i = full[k];
+                                return ReorderableDragStartListener(
+                                  key: ValueKey(tabs[i].id),
+                                  index: k,
+                                  child: Padding(padding: const EdgeInsets.only(right: 2), child: tab(i)),
+                                );
+                              },
                             ),
                           ),
                         ),
-                      ),
+                        if (icons.isNotEmpty) ...[
+                          if (full.isNotEmpty) Container(width: 1, height: 22, margin: const EdgeInsets.fromLTRB(6, 0, 6, 11), color: const Color(0xFF3A3A3A)),
+                          if (icons.length <= fit)
+                            for (final i in icons)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 2),
+                                child: i == current
+                                    ? SizedBox(height: _tabHeight, child: tab(i))
+                                    : _IconTab(tab: tabs[i], selected: false, onTap: () => onSelect(i)),
+                              )
+                          else ...[
+                            if (icons.contains(current))
+                              Padding(
+                                padding: const EdgeInsets.only(right: 2),
+                                child: SizedBox(height: _tabHeight, child: tab(current)),
+                              ),
+                            if (icons.where((i) => i != current).toList() case final rest when rest.isNotEmpty)
+                              _OtherTabs(tabs: [for (final i in rest) (i, tabs[i])], current: current, onSelect: onSelect),
+                          ],
+                        ],
+                        if (add case final a?) Padding(padding: const EdgeInsets.only(left: 2, bottom: 4), child: a),
+                      ],
                     ),
                   ),
-                  if (add case final a?) Padding(padding: const EdgeInsets.only(left: 2, bottom: 4), child: a),
-                ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Row(children: trailing),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// A tab's state: its color, its word for a tooltip, and its icon.
+({Color color, String status, Widget icon}) _state(BuildContext context, TabData tab) {
+  final c = context.c;
+  final waiting = tab.waiting && !tab.exited;
+  final color = tab.exited
+      ? c.label3
+      : waiting
+      ? c.orange
+      : c.green;
+  final status = tab.exited
+      ? 'Ended'
+      : waiting
+      ? 'Waits for you'
+      : tab.working
+      ? 'Working'
+      : 'Running';
+  // One fixed slot for every state, so the tab keeps its size.
+  Widget icon = SizedBox.square(
+    dimension: 15,
+    child: Center(
+      child: tab.working && !waiting && !tab.exited
+          ? SizedBox.square(dimension: 11, child: CircularProgressIndicator(strokeWidth: 1.8, color: color))
+          : Icon(
+              waiting
+                  ? Icons.keyboard_alt_outlined
+                  : tab.exited
+                  ? Icons.stop_circle_outlined
+                  : Icons.circle,
+              size: waiting ? 15 : 9,
+              color: color,
+            ),
+    ),
+  );
+  if (waiting) icon = _Pulse(child: icon);
+  return (color: color, status: status, icon: icon);
+}
+
+/// A small dot of a tab's state, ringed in the strip's color so it reads
+/// over a logo. It pulses while the tab waits for you.
+Widget _dot(TabData tab, Color color) {
+  final dot = Container(
+    width: 10,
+    height: 10,
+    decoration: BoxDecoration(
+      color: color,
+      shape: BoxShape.circle,
+      border: Border.all(color: _stripBackground, width: 2),
+    ),
+  );
+  return tab.waiting && !tab.exited ? _Pulse(child: dot) : dot;
+}
+
+/// The logo of a tab's project, or a terminal when it has none.
+Widget _logo(BuildContext context, TermInfo info, double size) => ProjectLogo(
+  file: info.logo,
+  platforms: info.platforms,
+  size: size,
+  fallback: Icon(Icons.terminal_rounded, size: size - 2, color: context.c.label2),
+);
+
+/// A tab of another project, under Symbiosis: its project's logo with its
+/// state in the corner. A click shows it, still as an icon.
+class _IconTab extends StatelessWidget {
+  const _IconTab({required this.tab, required this.selected, required this.onTap});
+  final TabData tab;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c, info = tab.info, st = _state(context, tab);
+    return Tooltip(
+      message: [
+        [info.title, ?info.action].join(' · '),
+        ?(tab.session ?? info.detail),
+        st.status,
+      ].join('\n'),
+      waitDuration: const Duration(milliseconds: 500),
+      child: Material(
+        color: selected ? terminalBackground : Colors.transparent,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(8))),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            width: TerminalTabStrip._iconWidth,
+            height: _tabHeight,
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: selected ? c.blue : Colors.transparent, width: 2)),
+            ),
+            child: Center(
+              child: SizedBox.square(
+                dimension: 28,
+                child: Stack(
+                  children: [
+                    Center(
+                      child: Opacity(opacity: selected ? 1 : .75, child: _logo(context, info, 20)),
+                    ),
+                    Positioned(right: 0, bottom: 0, child: _dot(tab, st.color)),
+                  ],
+                ),
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 2),
-            child: Row(children: trailing),
-          ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
+}
+
+/// Too many tabs of other projects for icons: one menu holds them, orange
+/// when one waits for you.
+class _OtherTabs extends StatelessWidget {
+  const _OtherTabs({required this.tabs, required this.current, required this.onSelect});
+  final List<(int, TabData)> tabs;
+  final int current;
+  final void Function(int) onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final waiting = tabs.where((t) => t.$2.waiting && !t.$2.exited).length;
+    final on = tabs.any((t) => t.$1 == current);
+    final color = waiting > 0 ? c.orange : (on ? c.label : c.label2);
+    return PopupMenuButton<int>(
+      tooltip: 'Tabs of other projects',
+      onSelected: onSelect,
+      itemBuilder: (context) => [
+        for (final (i, t) in tabs)
+          PopupMenuItem(
+            value: i,
+            child: Row(
+              children: [
+                _state(context, t).icon,
+                const SizedBox(width: 8),
+                _logo(context, t.info, 18),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        [t.info.title, ?t.info.action].join(' · '),
+                        overflow: TextOverflow.ellipsis,
+                        style: context.t.bodyMedium!.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      if (t.session ?? t.info.detail case final d?) Text(d, overflow: TextOverflow.ellipsis, style: context.t.bodySmall),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+      child: Container(
+        height: _tabHeight,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: on ? terminalBackground : Colors.transparent,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+          border: Border(top: BorderSide(color: on ? c.blue : Colors.transparent, width: 2)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (_, t) in tabs.take(3)) Padding(padding: const EdgeInsets.only(right: 2), child: _logo(context, t.info, 16)),
+            const SizedBox(width: 4),
+            Text(
+              waiting > 0 ? '${tabs.length} · $waiting waiting' : '${tabs.length} more',
+              style: context.t.bodySmall!.copyWith(fontSize: 12, fontWeight: FontWeight.w600, color: color),
+            ),
+            Icon(Icons.arrow_drop_down_rounded, size: 18, color: color),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// One tab: the card ref and what was started, the card title (or the
@@ -558,38 +983,9 @@ class _Tab extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.c, info = tab.info;
     final waiting = tab.waiting && !tab.exited;
-    final color = tab.exited
-        ? c.label3
-        : waiting
-        ? c.orange
-        : c.green;
-    final status = tab.exited
-        ? 'Ended'
-        : waiting
-        ? 'Waits for you'
-        : tab.working
-        ? 'Working'
-        : 'Running';
+    final (:status, :icon, color: _) = _state(context, tab);
     final detail = tab.session ?? info.detail;
     const radius = BorderRadius.vertical(top: Radius.circular(8));
-    // One fixed slot for every state, so the tab keeps its size.
-    Widget icon = SizedBox.square(
-      dimension: 15,
-      child: Center(
-        child: tab.working && !waiting && !tab.exited
-            ? SizedBox.square(dimension: 11, child: CircularProgressIndicator(strokeWidth: 1.8, color: color))
-            : Icon(
-                waiting
-                    ? Icons.keyboard_alt_outlined
-                    : tab.exited
-                    ? Icons.stop_circle_outlined
-                    : Icons.circle,
-                size: waiting ? 15 : 9,
-                color: color,
-              ),
-      ),
-    );
-    if (waiting) icon = _Pulse(child: icon);
     final body = Material(
       color: selected ? terminalBackground : Colors.transparent,
       shape: const RoundedRectangleBorder(borderRadius: radius),

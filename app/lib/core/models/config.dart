@@ -143,11 +143,28 @@ abstract class ActionsConfig with _$ActionsConfig {
   factory ActionsConfig.fromJson(Map<String, Object?> json) => _$ActionsConfigFromJson(json);
 }
 
+/// A named set of projects, in the order the sidebar lists them.
+@freezed
+abstract class ProjectGroup with _$ProjectGroup {
+  const factory ProjectGroup({
+    required String name,
+
+    /// Project ids.
+    @Default([]) List<String> projects,
+  }) = _ProjectGroup;
+
+  factory ProjectGroup.fromJson(Map<String, Object?> json) => _$ProjectGroupFromJson(json);
+}
+
 @freezed
 abstract class DeckConfig with _$DeckConfig {
   const factory DeckConfig({
     @Default({}) Map<String, ProviderConfig> providers,
     @Default([]) List<ProjectConfig> projects,
+
+    /// Named sets of projects (work, personal...): headers in the sidebar,
+    /// and a click on one filters the board to all of its projects.
+    @Default([]) List<ProjectGroup> groups,
     @Default(ClaudeConfig()) ClaudeConfig claude,
     @Default(ActionsConfig()) ActionsConfig actions,
 

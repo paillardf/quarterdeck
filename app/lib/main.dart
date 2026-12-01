@@ -5,6 +5,7 @@ import 'package:local_notifier/local_notifier.dart';
 
 import 'state/auto_refresh.dart';
 import 'state/mcp_host.dart';
+import 'state/symbiosis.dart';
 import 'state/ui_memory.dart';
 import 'ui/board/board_screen.dart';
 import 'ui/notices/notice_layer.dart';
@@ -76,7 +77,12 @@ class _DeckAppState extends ConsumerState<DeckApp> {
     // Deck can open on any screen; background sessions need the server, the board its refresh.
     ref.read(mcpHostProvider);
     ref.read(autoRefreshProvider);
-    _router.routerDelegate.addListener(() => _memory.setLocation(_router.routerDelegate.currentConfiguration.uri));
+    _router.routerDelegate.addListener(() {
+      final uri = _router.routerDelegate.currentConfiguration.uri;
+      _memory.setLocation(uri);
+      // The router can tell during a build: Symbiosis follows right after.
+      Future.microtask(() => ref.read(locationProvider.notifier).set(uri));
+    });
   }
 
   @override

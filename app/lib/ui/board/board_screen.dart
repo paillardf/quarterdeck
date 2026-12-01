@@ -22,7 +22,6 @@ import '../../state/alarms.dart';
 import '../../state/board.dart';
 import '../../state/board_filter.dart';
 import '../../state/project_info.dart';
-import '../../state/project_overview.dart';
 import '../../state/reviews.dart';
 import '../../state/sessions.dart';
 import '../../state/settings.dart';
@@ -30,7 +29,6 @@ import '../../state/terminals.dart';
 import '../activity/activity_pane.dart';
 import '../app_nav.dart';
 import '../project/project_logo.dart';
-import '../project/project_screen.dart';
 import '../review/review_screen.dart';
 import '../common.dart';
 import '../parts.dart';
@@ -39,6 +37,7 @@ import '../worktrees.dart';
 import 'board_model.dart';
 import 'card_tile.dart';
 import 'filter_field.dart';
+import 'project_list.dart';
 import 'meeting_strip.dart';
 
 const _views = {
@@ -1059,25 +1058,7 @@ class _Sidebar extends ConsumerWidget {
                     row(BoardView.focus, 'Focus', Icons.center_focus_strong_outlined, 'indigo', null),
                     row(BoardView.needs, 'By Type', Icons.view_column_outlined, 'purple', null, on: byTypeViews.contains(view)),
                     row(BoardView.activity, 'Activity', Icons.history_rounded, 'teal', null),
-                    if (cfg.projects.isNotEmpty) ...[
-                      const SidebarSection('Projects'),
-                      for (final p in cfg.projects)
-                        SidebarRow(
-                          label: p.name,
-                          selected: false,
-                          leading: ProjectLogo(
-                            file: logoFile(ref.watch(homeProvider), p),
-                            platforms: p.platforms,
-                            fallback: Icon(Icons.folder_outlined, size: 18, color: c.label2),
-                          ),
-                          trailing: switch (ref.watch(projectNewCountProvider(p.id)).value) {
-                            final n? when n > 0 => Text('$n new', style: context.t.bodySmall?.copyWith(color: c.blue)),
-                            _ => null,
-                          },
-                          onTap: () => goProject(context, p.id),
-                        ),
-                      const WorktreeList(),
-                    ],
+                    if (cfg.projects.isNotEmpty) ...[ProjectList(cfg: cfg), const WorktreeList()],
                   ],
                 ),
               ),

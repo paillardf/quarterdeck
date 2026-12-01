@@ -9,6 +9,9 @@ import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:xterm2/xterm.dart';
 
+import '../core/models/config.dart';
+import '../data/deck_home.dart' show expandHome;
+import '../core/projects.dart' show otherProject;
 import '../sources/shell_env.dart';
 import 'board.dart' show mcpPort;
 import 'settings.dart';
@@ -16,9 +19,32 @@ import 'ui_memory.dart';
 
 part 'terminals.g.dart';
 
+/// The project Symbiosis files a tab in [dir] under: the one it records, the
+/// one its page is about, else the project whose folder holds [dir] (tabs
+/// saved before they recorded it; worktrees sit inside their project), the
+/// deepest folder winning. [otherProject] when none.
+String tabProject(TermInfo info, String dir, List<ProjectConfig> projects) {
+  if (info.project case final id?) return id;
+  if (info.route case final r?) {
+    if (Uri.parse(r).pathSegments case ['project', final id, ...]) return id;
+  }
+  String? best;
+  var depth = -1;
+  for (final pr in projects) {
+    if (pr.dir case final d? when d.isNotEmpty) {
+      final root = p.normalize(expandHome(d));
+      if ((p.equals(root, dir) || p.isWithin(root, dir)) && root.length > depth) {
+        best = pr.id;
+        depth = root.length;
+      }
+    }
+  }
+  return best ?? otherProject;
+}
+
 /// What a tab is for, so it can be told apart from the others.
 class TermInfo {
-  const TermInfo({required this.title, this.action, this.detail, this.cardKey, this.logo, this.platforms = const [], this.page});
+  const TermInfo({required this.title, this.action, this.detail, this.cardKey, this.logo, this.platforms = const [], this.page, this.project});
 
   /// Short name on the tab: the card ref.
   final String title;
@@ -37,6 +63,9 @@ class TermInfo {
 
   /// Its platforms, badges on the logo.
   final List<String> platforms;
+
+  /// Id of the project it works on. Null: the one its [route] names, if any.
+  final String? project;
 
   /// The Deck page the tab belongs to, a route such as `/project/acme`.
   /// Null: the one its [cardKey] names, if any.
@@ -64,6 +93,7 @@ class TermInfo {
     'logo': ?logo,
     if (platforms.isNotEmpty) 'platforms': platforms,
     'page': ?page,
+    'project': ?project,
   };
 
   factory TermInfo.fromJson(Map<String, Object?> j) => TermInfo(
@@ -74,6 +104,7 @@ class TermInfo {
     logo: j['logo'] as String?,
     platforms: ((j['platforms'] as List?) ?? const []).cast<String>(),
     page: j['page'] as String?,
+    project: j['project'] as String?,
   );
 }
 

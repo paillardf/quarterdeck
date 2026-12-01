@@ -156,6 +156,9 @@ const sampleConfig = DeckConfig(
     ),
     ProjectConfig(id: 'backend', name: 'Backend', dir: '/Users/sam/work/backend', repo: 'gitlab:acme/backend', board: 'jira:API'),
   ],
+  groups: [
+    ProjectGroup(name: 'Work', projects: ['backend']),
+  ],
 );
 
 MrRecord _mr(

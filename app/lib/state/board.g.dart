@@ -24,7 +24,7 @@ final class BoardProvider extends $AsyncNotifierProvider<Board, BoardState> {
   Board create() => Board();
 }
 
-String _$boardHash() => r'c7899dae5c3ec3810de9fd237e517b6eee4e9d63';
+String _$boardHash() => r'4e92be3e8e8d129b157a6270889725796b50cd0b';
 
 abstract class _$Board extends $AsyncNotifier<BoardState> {
   FutureOr<BoardState> build();

@@ -1,6 +1,6 @@
 // Notifications over every screen: the meeting ringing, the tools background
 // sessions ask for, a newer Quarterdeck, and sessions that just ended float
-// top right; the bell next to the Terminals pill opens the list of all of them.
+// top right; Notifications at the foot of the sidebar opens the list of all of them.
 import 'dart:convert';
 
 import 'package:clock/clock.dart';
@@ -418,45 +418,30 @@ class NoticePanel extends StatelessWidget {
   }
 }
 
-/// The bell beside the Terminals pill: how many notices you have not seen,
-/// orange while something waits for you.
-class NoticeBell extends ConsumerWidget {
-  const NoticeBell({super.key, required this.height});
+/// The Notifications row at the foot of every sidebar: how many notices you
+/// have not seen, orange while something waits for you. Opens the list.
+class NoticeButton extends ConsumerWidget {
+  const NoticeButton({super.key, required this.style});
 
-  final double height;
+  /// The style of the other rows at the foot.
+  final ButtonStyle style;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.c;
     final notices = ref.watch(noticesProvider);
     final live = ref.watch(boardProvider.select((b) => b.value?.asks.length ?? 0)) + (ref.watch(ringingProvider) == null ? 0 : 1);
-    final hot = live > 0;
     final count = live + notices.unread;
-    return Material(
-      color: hot ? c.waitingTint(c.card) : c.card,
-      shape: StadiumBorder(side: BorderSide(color: hot ? c.orange : c.sep)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => ref.read(noticesProvider.notifier).setOpen(!notices.open),
-        child: SizedBox(
-          height: height,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(count > 0 ? Icons.notifications_rounded : Icons.notifications_none_rounded, size: 14, color: hot ? c.orange : c.label2),
-                if (count > 0) ...[
-                  const SizedBox(width: 3),
-                  Text(
-                    '$count',
-                    style: context.t.bodySmall!.copyWith(fontSize: 11, fontWeight: FontWeight.w600, color: hot ? c.orange : c.label2),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
+    return TextButton.icon(
+      style: style,
+      onPressed: () => ref.read(noticesProvider.notifier).setOpen(!notices.open),
+      icon: Icon(count > 0 ? Icons.notifications_rounded : Icons.notifications_none_rounded, size: 16, color: live > 0 ? c.orange : null),
+      label: Row(
+        children: [
+          const Text('Notifications'),
+          const SizedBox(width: 6),
+          if (live > 0) Badge(label: Text('$count'), backgroundColor: c.orange) else if (count > 0) Text('$count', style: context.t.bodySmall),
+        ],
       ),
     );
   }

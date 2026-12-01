@@ -396,7 +396,7 @@ final class ReviewsProvider extends $NotifierProvider<Reviews, ReviewsState> {
   }
 }
 
-String _$reviewsHash() => r'8dce2a974075467fe0e019fc2818dd19fb8f2e08';
+String _$reviewsHash() => r'cd9baf31eb9efdf4751eb345a472083e909e481b';
 
 abstract class _$Reviews extends $Notifier<ReviewsState> {
   ReviewsState build();

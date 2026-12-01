@@ -121,6 +121,7 @@ class ProjectTalker extends _$ProjectTalker {
         cardKey: talkKey(project.id, id),
         logo: logoFile(home, project),
         platforms: project.platforms,
+        project: project.id,
       ),
       cmd,
       dir,

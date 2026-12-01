@@ -125,5 +125,6 @@ class WorktreeTasks extends _$WorktreeTasks {
     cardKey: worktreeKey(path),
     logo: logoFile(ref.read(homeProvider), project),
     platforms: project.platforms,
+    project: project.id,
   );
 }

@@ -1,10 +1,11 @@
 // The way around Deck that every screen shares: Home on top of each sidebar
-// that is not the board, Terminals and Settings at its foot.
+// that is not the board, Notifications, Terminals and Settings at its foot.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../state/terminals.dart';
+import 'notices/notice_layer.dart';
 import 'theme.dart';
 
 /// The house button on the top left of a sidebar: back to the board.
@@ -21,7 +22,7 @@ class HomeButton extends StatelessWidget {
   );
 }
 
-/// The Terminals and Settings buttons at the foot of every sidebar.
+/// Notifications, Terminals and Settings at the foot of every sidebar.
 class SidebarFooter extends ConsumerWidget {
   const SidebarFooter({super.key});
 
@@ -33,6 +34,7 @@ class SidebarFooter extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        NoticeButton(style: style),
         TextButton.icon(
           style: style,
           onPressed: ref.read(terminalsProvider.notifier).toggle,

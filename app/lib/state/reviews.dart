@@ -624,6 +624,7 @@ class Reviews extends _$Reviews implements ReviewBackend {
         cardKey: terminalKey(key),
         logo: pr == null ? null : logoFile(ref.read(homeProvider), pr),
         platforms: pr?.platforms ?? const [],
+        project: key.project,
       ),
       cmd,
       _sessionDir(s, dir),

@@ -224,6 +224,13 @@ class Reviews extends _$Reviews implements ReviewBackend {
     );
     await _store.save(r);
     _services.remove((project: project, id: id));
+    // Your own merge request: its reviewers' threads show next to Claude's
+    // findings, which skip what a reviewer already raised. A failed pull
+    // leaves the review as it was.
+    if (r.own && r.mr != null) {
+      final s = await reviewOf(project, id);
+      if (s != null) await pullDiscussions(s).catchError((_) => (threadsCreated: 0, threadsUpdated: 0, messagesAdded: 0, skipped: 0));
+    }
     reviewChanged(project, id);
     return id;
   }
@@ -338,8 +345,12 @@ class Reviews extends _$Reviews implements ReviewBackend {
     final own = svc?.review.own ?? false;
     // Rounds are for reviewers: on your own merge request it is the analysis.
     final next = !findings && !resume && !own && svc?.lastPublishedRound != null;
+    // A local review is one you asked for on your own branch: it hunts bugs
+    // even when the branch has your merge request. Opened from the merge
+    // request, your own one gets the analysis only.
+    final analyze = own && !(svc?.review.local ?? false);
     final skills = (await ref.read(settingsProvider.future)).claude.reviewSkills;
-    final base = own ? analyzePrompt : reviewPrompt(skills);
+    final base = analyze ? analyzePrompt : reviewPrompt(skills);
     await _session(
       (project: project, id: id),
       kind: 'prepare',
@@ -353,7 +364,7 @@ class Reviews extends _$Reviews implements ReviewBackend {
           : base,
       // Only the hunt for issues runs skills: not the analysis of your own
       // merge request, not the answers to threads.
-      skills: !own && skills.isNotEmpty,
+      skills: !analyze && skills.isNotEmpty,
     );
   }
 

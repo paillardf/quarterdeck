@@ -1012,7 +1012,7 @@ class _TopBar extends StatelessWidget {
                       style: _compact,
                       onPressed: onPrepare,
                       icon: const Icon(Icons.auto_awesome_outlined, size: 16),
-                      label: Text(review.own ? 'Analyze with Claude' : 'Prepare with Claude'),
+                      label: Text(review.own && !review.local ? 'Analyze with Claude' : 'Prepare with Claude'),
                     )
                   else
                     _ClaudeMenu(onFindings: onFindings, onPrepare: next == null ? onPrepare : null, onTerminal: onTerminal),

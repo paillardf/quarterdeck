@@ -567,6 +567,16 @@ class Board extends _$Board implements DeckBackend {
     _set(_s.copyWith(runs: [..._s.runs, run].length > 50 ? [..._s.runs.skip(1), run] : [..._s.runs, run]));
   }
 
+  /// Fetches the card of one merge request again, after Deck changed it on
+  /// the forge (a published review): that card alone when the board has it,
+  /// else its provider.
+  Future<void> reloadMr(String provider, String path, int iid) async {
+    final key = mrKey(provider, path, iid);
+    final card = _s.snapshots[provider]?.cards.where((c) => c.key == key).firstOrNull;
+    if (card != null && provider == 'gitlab') return reload(card);
+    return refreshOne(provider);
+  }
+
   /// Fetches one card again.
   Future<void> reload(DeckCard c) async {
     final cfg = await ref.read(settingsProvider.future);

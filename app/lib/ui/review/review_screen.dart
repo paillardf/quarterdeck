@@ -44,9 +44,13 @@ void goReview(BuildContext context, String project, String id) => context.go('/p
 /// Opens the review of merge request [iid] in Deck. One Deck holds already
 /// opens at once, its new head and the author's answers coming in behind; a
 /// new one is fetched first, then Claude prepares it.
-Future<void> startReview(BuildContext context, WidgetRef ref, String project, String provider, int iid, {bool own = false}) async {
+///
+/// [go] false (the board): no page opens; once the review is ready a toast
+/// at the bottom offers to open it.
+Future<void> startReview(BuildContext context, WidgetRef ref, String project, String provider, int iid, {bool own = false, bool go = true}) async {
   final id = '$provider-$iid';
   final notifier = ref.read(reviewsProvider.notifier);
+  if (!go) return _startInBackground(context, ref, project, id, iid, own: own);
   final exists = (await ref.read(projectReviewsProvider(project).future)).any((r) => r.id == id);
   // Your own merge request: pull the reviewers' threads, then Claude drafts
   // your answers to the ones waiting on you.
@@ -72,8 +76,46 @@ Future<void> startReview(BuildContext context, WidgetRef ref, String project, St
   if (context.mounted) goReview(context, project, opened);
 }
 
+/// [startReview] without leaving the page: fetches the merge request, lets
+/// Claude prepare a new review (or draft your answers), then shows a toast
+/// with Open. One Deck already holds is ready once its head is fetched.
+Future<void> _startInBackground(BuildContext context, WidgetRef ref, String project, String id, int iid, {required bool own}) async {
+  final messenger = ScaffoldMessenger.of(context), router = GoRouter.of(context);
+  final notifier = ref.read(reviewsProvider.notifier);
+  final exists = (await ref.read(projectReviewsProvider(project).future)).any((r) => r.id == id);
+  final opened = await notifier.open(project, iid, own: own ? true : null);
+  final key = (project: project, id: opened);
+  // Claude is already on it: its own "Review ready" notice comes when it is done.
+  if (ref.read(reviewsProvider).runs[key]?.running ?? false) return;
+  // The board's toast says it is ready; the notice still lands in the bell.
+  notifier.quietReady.add(key);
+  try {
+    if (own) {
+      await notifier.feedbackThenAnalyze(key);
+    } else if (!exists) {
+      await notifier.prepare(project, opened);
+    }
+  } finally {
+    notifier.quietReady.remove(key);
+  }
+  // A failed session already raised its own error notice.
+  if (ref.read(reviewsProvider).runs[key]?.result?.error != null) return;
+  final title = (await notifier.reviewOf(project, opened))?.review.mr?.title;
+  messenger.showSnackBar(
+    SnackBar(
+      content: Text(title == null || title.isEmpty ? 'Review ready' : 'Review ready: $title', maxLines: 1, overflow: TextOverflow.ellipsis),
+      behavior: SnackBarBehavior.floating,
+      width: 420,
+      duration: const Duration(seconds: 6),
+      persist: false,
+      action: SnackBarAction(label: 'Open', onPressed: () => router.go('/project/$project/review/$opened')),
+    ),
+  );
+}
+
 /// Opens the review of a local branch checked out in [folder]. A new one
 /// first asks for the target branch, then starts preparing. Opening one Deck holds refreshes its diff.
+/// Reviewer feedback waiting on you is addressed instead of a bug hunt.
 Future<void> startLocalReview(BuildContext context, WidgetRef ref, String project, String folder, String branch) async {
   final notifier = ref.read(reviewsProvider.notifier);
   final id = Reviews.localReviewId(branch);
@@ -87,7 +129,8 @@ Future<void> startLocalReview(BuildContext context, WidgetRef ref, String projec
     if (base == null) return;
   }
   final opened = await notifier.openLocal(project, folder, branch, base: base);
-  if (!exists) unawaited(notifier.prepare(project, opened));
+  // Reviewer feedback waiting: Claude addresses it. None, on a new review: it hunts bugs.
+  unawaited(notifier.startLocal((project: project, id: opened), fresh: !exists).then((_) {}, onError: (_) {}));
   if (context.mounted) goReview(context, project, opened);
 }
 

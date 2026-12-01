@@ -428,6 +428,20 @@ class Reviews extends _$Reviews implements ReviewBackend {
     );
   }
 
+  /// Reviewer threads on your own merge request wait on your answer.
+  Future<bool> _feedbackWaits(ReviewKey key) async {
+    final r = (await reviewOf(key.project, key.id))?.review;
+    return r != null && r.own && r.mr != null && r.threads.any((t) => t.answer == null && waitsOnYou(t, me: r.mr!.author));
+  }
+
+  /// A local review of your branch: when reviewers left feedback waiting on
+  /// you, Claude addresses it; with none, it hunts bugs. [fresh] false (a
+  /// review Deck already held): only the feedback, no new hunt.
+  Future<void> startLocal(ReviewKey key, {bool fresh = true}) async {
+    if (await _feedbackWaits(key)) return feedback(key);
+    if (fresh) await prepare(key.project, key.id);
+  }
+
   /// Feedback on your own merge request, then the analysis (notes, chapters,
   /// feature diagrams, ticket check) when the review has none yet. One
   /// session per review, so the two run one after the other.
@@ -534,7 +548,7 @@ class Reviews extends _$Reviews implements ReviewBackend {
             body: result.error == null ? what : '$what: ${result.error}',
             route: '/project/${key.project}/review/${key.id}',
             error: result.error != null,
-            toast: true,
+            toast: result.error != null || !quietReady.contains(key),
           );
     }
     // A question asked while it ran: answer it now. One asked before and
@@ -775,6 +789,10 @@ class Reviews extends _$Reviews implements ReviewBackend {
     return (fixes: statuses, uncommitted: dir == null ? const <String>[] : await uncommittedFiles(dir).catchError((_) => const <String>[]));
   }
 
+  /// Reviews started from the board: it shows its own toast when they are
+  /// ready, so their sessions add the notice without floating it.
+  final quietReady = <ReviewKey>{};
+
   Future<PublishPreview> previewPublish(ReviewKey key, String verdict, bool summary) async {
     final s = await _service(key);
     // Your own merge request: replies only, no verdict, no summary.
@@ -785,8 +803,10 @@ class Reviews extends _$Reviews implements ReviewBackend {
   /// Pushes the accepted fixes, then posts the answers, as new discussions
   /// or replies, and the summary.
   Future<PublishResult> publish(ReviewKey key, String verdict, bool summary) async {
+    MrSource? mr;
     try {
       final s = await _service(key);
+      mr = s.review.mr;
       if (_onBranch(key)) throw ReviewError('Claude is working on this review. Publish when it is done.');
       await s.applyQueued();
       final push = (await s.fixStatuses()).values.any((f) => f.state == 'local');
@@ -797,6 +817,8 @@ class Reviews extends _$Reviews implements ReviewBackend {
           : publishReview(s, verdict: verdict, summary: summary, headWait: wait));
     } finally {
       reviewChanged(key.project, key.id);
+      // The card shows the new threads, verdict and pushed head.
+      if (mr != null) unawaited(ref.read(boardProvider.notifier).reloadMr(mr.provider, mr.projectPath, mr.iid));
     }
   }
 

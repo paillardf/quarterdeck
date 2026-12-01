@@ -86,13 +86,16 @@ class _BoardScreenState extends ConsumerState<BoardScreen> {
     final c = i.card, project = workProject(c, cfg.projects);
     if ((a == CardAction.review || a == CardAction.feedback) && project?.repo != null && c.iid != null) {
       final own = a == CardAction.feedback;
-      _toast(own ? 'Opening the feedback on ${c.ref}' : 'Opening the review of ${c.ref}');
+      _toast(own ? 'Preparing the feedback on ${c.ref}' : 'Preparing the review of ${c.ref}');
       unawaited(_start(c.key));
-      try {
-        if (mounted) await startReview(context, ref, project!.id, c.provider, c.iid!, own: own);
-      } catch (e) {
-        _toast('Could not open the review: $e');
-      }
+      if (!mounted) return;
+      // Stays on the board: a toast offers to open the review once it is ready.
+      final messenger = ScaffoldMessenger.of(context);
+      unawaited(
+        startReview(context, ref, project!.id, c.provider, c.iid!, own: own, go: false).catchError((Object e) {
+          messenger.showSnackBar(SnackBar(content: Text('Could not open the review: $e'), behavior: SnackBarBehavior.floating, width: 420));
+        }),
+      );
       return;
     }
     try {

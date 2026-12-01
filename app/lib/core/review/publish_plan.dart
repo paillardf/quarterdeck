@@ -205,12 +205,17 @@ class PublishPreview {
     required this.replies,
     required this.summary,
     this.pushes = 0,
+    this.queued = 0,
   });
 
   final int roundNumber;
 
   /// Accepted fix commits pushed to the merge request branch first.
   final int pushes;
+
+  /// Accepted fixes that wait for Claude to be done with the branch: they
+  /// go on it, then out with a later send.
+  final int queued;
   final List<Thread> posting;
   final List<PublishSkip> skipped;
   final int replies;

@@ -4466,7 +4466,10 @@ mixin _$Review {
 /// replies you wrote yourself go out, never Claude's drafts.
  bool get own; String get createdAt; String get updatedAt; List<FileNote> get fileNotes; List<HunkNote> get hunkNotes; List<ReviewGroup> get groups; List<ReviewFeature> get features; List<ChecklistItem> get checklist; List<StoredTicket> get tickets; List<TicketCheck> get ticketChecks;/// Path to the head sha it was viewed at: a later change to it shows.
  Map<String, String> get viewed;/// Null keeps the repository's default.
- List<String>? get hiddenTags; List<Thread> get threads; List<Round> get rounds;/// The last Claude session on this review: answering a thread resumes
+ List<String>? get hiddenTags; List<Thread> get threads; List<Round> get rounds;/// Threads whose fix was accepted while Claude worked on the branch: the
+/// fix goes on it when Claude is done. Kept here so a restart of Deck
+/// does not drop them.
+ List<String> get queuedFixes;/// The last Claude session on this review: answering a thread resumes
 /// it, so the diff it read is still in its context.
  String? get sessionId;
 /// Create a copy of Review
@@ -4482,20 +4485,20 @@ $ReviewCopyWith<Review> get copyWith => _$ReviewCopyWithImpl<Review>(this as Rev
 @override
 bool operator ==(Object other) {
   final _this = this as Review;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Review&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.project, _this.project) || other.project == _this.project)&&(identical(other.mr, _this.mr) || other.mr == _this.mr)&&(identical(other.baseRef, _this.baseRef) || other.baseRef == _this.baseRef)&&(identical(other.headRef, _this.headRef) || other.headRef == _this.headRef)&&(identical(other.local, _this.local) || other.local == _this.local)&&(identical(other.folder, _this.folder) || other.folder == _this.folder)&&(identical(other.own, _this.own) || other.own == _this.own)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&const DeepCollectionEquality().equals(other.fileNotes, _this.fileNotes)&&const DeepCollectionEquality().equals(other.hunkNotes, _this.hunkNotes)&&const DeepCollectionEquality().equals(other.groups, _this.groups)&&const DeepCollectionEquality().equals(other.features, _this.features)&&const DeepCollectionEquality().equals(other.checklist, _this.checklist)&&const DeepCollectionEquality().equals(other.tickets, _this.tickets)&&const DeepCollectionEquality().equals(other.ticketChecks, _this.ticketChecks)&&const DeepCollectionEquality().equals(other.viewed, _this.viewed)&&const DeepCollectionEquality().equals(other.hiddenTags, _this.hiddenTags)&&const DeepCollectionEquality().equals(other.threads, _this.threads)&&const DeepCollectionEquality().equals(other.rounds, _this.rounds)&&(identical(other.sessionId, _this.sessionId) || other.sessionId == _this.sessionId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Review&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.project, _this.project) || other.project == _this.project)&&(identical(other.mr, _this.mr) || other.mr == _this.mr)&&(identical(other.baseRef, _this.baseRef) || other.baseRef == _this.baseRef)&&(identical(other.headRef, _this.headRef) || other.headRef == _this.headRef)&&(identical(other.local, _this.local) || other.local == _this.local)&&(identical(other.folder, _this.folder) || other.folder == _this.folder)&&(identical(other.own, _this.own) || other.own == _this.own)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&const DeepCollectionEquality().equals(other.fileNotes, _this.fileNotes)&&const DeepCollectionEquality().equals(other.hunkNotes, _this.hunkNotes)&&const DeepCollectionEquality().equals(other.groups, _this.groups)&&const DeepCollectionEquality().equals(other.features, _this.features)&&const DeepCollectionEquality().equals(other.checklist, _this.checklist)&&const DeepCollectionEquality().equals(other.tickets, _this.tickets)&&const DeepCollectionEquality().equals(other.ticketChecks, _this.ticketChecks)&&const DeepCollectionEquality().equals(other.viewed, _this.viewed)&&const DeepCollectionEquality().equals(other.hiddenTags, _this.hiddenTags)&&const DeepCollectionEquality().equals(other.threads, _this.threads)&&const DeepCollectionEquality().equals(other.rounds, _this.rounds)&&const DeepCollectionEquality().equals(other.queuedFixes, _this.queuedFixes)&&(identical(other.sessionId, _this.sessionId) || other.sessionId == _this.sessionId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Review;
-  return Object.hashAll([runtimeType,_this.id,_this.project,_this.mr,_this.baseRef,_this.headRef,_this.local,_this.folder,_this.own,_this.createdAt,_this.updatedAt,const DeepCollectionEquality().hash(_this.fileNotes),const DeepCollectionEquality().hash(_this.hunkNotes),const DeepCollectionEquality().hash(_this.groups),const DeepCollectionEquality().hash(_this.features),const DeepCollectionEquality().hash(_this.checklist),const DeepCollectionEquality().hash(_this.tickets),const DeepCollectionEquality().hash(_this.ticketChecks),const DeepCollectionEquality().hash(_this.viewed),const DeepCollectionEquality().hash(_this.hiddenTags),const DeepCollectionEquality().hash(_this.threads),const DeepCollectionEquality().hash(_this.rounds),_this.sessionId]);
+  return Object.hashAll([runtimeType,_this.id,_this.project,_this.mr,_this.baseRef,_this.headRef,_this.local,_this.folder,_this.own,_this.createdAt,_this.updatedAt,const DeepCollectionEquality().hash(_this.fileNotes),const DeepCollectionEquality().hash(_this.hunkNotes),const DeepCollectionEquality().hash(_this.groups),const DeepCollectionEquality().hash(_this.features),const DeepCollectionEquality().hash(_this.checklist),const DeepCollectionEquality().hash(_this.tickets),const DeepCollectionEquality().hash(_this.ticketChecks),const DeepCollectionEquality().hash(_this.viewed),const DeepCollectionEquality().hash(_this.hiddenTags),const DeepCollectionEquality().hash(_this.threads),const DeepCollectionEquality().hash(_this.rounds),const DeepCollectionEquality().hash(_this.queuedFixes),_this.sessionId]);
 }
 
 @override
 String toString() {
   final _this = this as Review;
-  return 'Review(id: ${_this.id}, project: ${_this.project}, mr: ${_this.mr}, baseRef: ${_this.baseRef}, headRef: ${_this.headRef}, local: ${_this.local}, folder: ${_this.folder}, own: ${_this.own}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, fileNotes: ${_this.fileNotes}, hunkNotes: ${_this.hunkNotes}, groups: ${_this.groups}, features: ${_this.features}, checklist: ${_this.checklist}, tickets: ${_this.tickets}, ticketChecks: ${_this.ticketChecks}, viewed: ${_this.viewed}, hiddenTags: ${_this.hiddenTags}, threads: ${_this.threads}, rounds: ${_this.rounds}, sessionId: ${_this.sessionId})';
+  return 'Review(id: ${_this.id}, project: ${_this.project}, mr: ${_this.mr}, baseRef: ${_this.baseRef}, headRef: ${_this.headRef}, local: ${_this.local}, folder: ${_this.folder}, own: ${_this.own}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, fileNotes: ${_this.fileNotes}, hunkNotes: ${_this.hunkNotes}, groups: ${_this.groups}, features: ${_this.features}, checklist: ${_this.checklist}, tickets: ${_this.tickets}, ticketChecks: ${_this.ticketChecks}, viewed: ${_this.viewed}, hiddenTags: ${_this.hiddenTags}, threads: ${_this.threads}, rounds: ${_this.rounds}, queuedFixes: ${_this.queuedFixes}, sessionId: ${_this.sessionId})';
 }
 
 
@@ -4506,7 +4509,7 @@ abstract mixin class $ReviewCopyWith<$Res>  {
   factory $ReviewCopyWith(Review value, $Res Function(Review) _then) = _$ReviewCopyWithImpl;
 @useResult
 $Res call({
- String id, String project, MrSource? mr, String baseRef, String headRef, bool local, String? folder, bool own, String createdAt, String updatedAt, List<FileNote> fileNotes, List<HunkNote> hunkNotes, List<ReviewGroup> groups, List<ReviewFeature> features, List<ChecklistItem> checklist, List<StoredTicket> tickets, List<TicketCheck> ticketChecks, Map<String, String> viewed, List<String>? hiddenTags, List<Thread> threads, List<Round> rounds, String? sessionId
+ String id, String project, MrSource? mr, String baseRef, String headRef, bool local, String? folder, bool own, String createdAt, String updatedAt, List<FileNote> fileNotes, List<HunkNote> hunkNotes, List<ReviewGroup> groups, List<ReviewFeature> features, List<ChecklistItem> checklist, List<StoredTicket> tickets, List<TicketCheck> ticketChecks, Map<String, String> viewed, List<String>? hiddenTags, List<Thread> threads, List<Round> rounds, List<String> queuedFixes, String? sessionId
 });
 
 
@@ -4523,7 +4526,7 @@ class _$ReviewCopyWithImpl<$Res>
 
 /// Create a copy of Review
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? project = null,Object? mr = freezed,Object? baseRef = null,Object? headRef = null,Object? local = null,Object? folder = freezed,Object? own = null,Object? createdAt = null,Object? updatedAt = null,Object? fileNotes = null,Object? hunkNotes = null,Object? groups = null,Object? features = null,Object? checklist = null,Object? tickets = null,Object? ticketChecks = null,Object? viewed = null,Object? hiddenTags = freezed,Object? threads = null,Object? rounds = null,Object? sessionId = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? project = null,Object? mr = freezed,Object? baseRef = null,Object? headRef = null,Object? local = null,Object? folder = freezed,Object? own = null,Object? createdAt = null,Object? updatedAt = null,Object? fileNotes = null,Object? hunkNotes = null,Object? groups = null,Object? features = null,Object? checklist = null,Object? tickets = null,Object? ticketChecks = null,Object? viewed = null,Object? hiddenTags = freezed,Object? threads = null,Object? rounds = null,Object? queuedFixes = null,Object? sessionId = freezed,}) {
   return _then(Review(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,project: null == project ? _self.project : project // ignore: cast_nullable_to_non_nullable
@@ -4546,7 +4549,8 @@ as List<TicketCheck>,viewed: null == viewed ? _self.viewed : viewed // ignore: c
 as Map<String, String>,hiddenTags: freezed == hiddenTags ? _self.hiddenTags : hiddenTags // ignore: cast_nullable_to_non_nullable
 as List<String>?,threads: null == threads ? _self.threads : threads // ignore: cast_nullable_to_non_nullable
 as List<Thread>,rounds: null == rounds ? _self.rounds : rounds // ignore: cast_nullable_to_non_nullable
-as List<Round>,sessionId: freezed == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
+as List<Round>,queuedFixes: null == queuedFixes ? _self.queuedFixes : queuedFixes // ignore: cast_nullable_to_non_nullable
+as List<String>,sessionId: freezed == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -4644,10 +4648,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String project,  MrSource? mr,  String baseRef,  String headRef,  bool local,  String? folder,  bool own,  String createdAt,  String updatedAt,  List<FileNote> fileNotes,  List<HunkNote> hunkNotes,  List<ReviewGroup> groups,  List<ReviewFeature> features,  List<ChecklistItem> checklist,  List<StoredTicket> tickets,  List<TicketCheck> ticketChecks,  Map<String, String> viewed,  List<String>? hiddenTags,  List<Thread> threads,  List<Round> rounds,  String? sessionId)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String project,  MrSource? mr,  String baseRef,  String headRef,  bool local,  String? folder,  bool own,  String createdAt,  String updatedAt,  List<FileNote> fileNotes,  List<HunkNote> hunkNotes,  List<ReviewGroup> groups,  List<ReviewFeature> features,  List<ChecklistItem> checklist,  List<StoredTicket> tickets,  List<TicketCheck> ticketChecks,  Map<String, String> viewed,  List<String>? hiddenTags,  List<Thread> threads,  List<Round> rounds,  List<String> queuedFixes,  String? sessionId)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Review() when $default != null:
-return $default(_that.id,_that.project,_that.mr,_that.baseRef,_that.headRef,_that.local,_that.folder,_that.own,_that.createdAt,_that.updatedAt,_that.fileNotes,_that.hunkNotes,_that.groups,_that.features,_that.checklist,_that.tickets,_that.ticketChecks,_that.viewed,_that.hiddenTags,_that.threads,_that.rounds,_that.sessionId);case _:
+return $default(_that.id,_that.project,_that.mr,_that.baseRef,_that.headRef,_that.local,_that.folder,_that.own,_that.createdAt,_that.updatedAt,_that.fileNotes,_that.hunkNotes,_that.groups,_that.features,_that.checklist,_that.tickets,_that.ticketChecks,_that.viewed,_that.hiddenTags,_that.threads,_that.rounds,_that.queuedFixes,_that.sessionId);case _:
   return orElse();
 
 }
@@ -4665,10 +4669,10 @@ return $default(_that.id,_that.project,_that.mr,_that.baseRef,_that.headRef,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String project,  MrSource? mr,  String baseRef,  String headRef,  bool local,  String? folder,  bool own,  String createdAt,  String updatedAt,  List<FileNote> fileNotes,  List<HunkNote> hunkNotes,  List<ReviewGroup> groups,  List<ReviewFeature> features,  List<ChecklistItem> checklist,  List<StoredTicket> tickets,  List<TicketCheck> ticketChecks,  Map<String, String> viewed,  List<String>? hiddenTags,  List<Thread> threads,  List<Round> rounds,  String? sessionId)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String project,  MrSource? mr,  String baseRef,  String headRef,  bool local,  String? folder,  bool own,  String createdAt,  String updatedAt,  List<FileNote> fileNotes,  List<HunkNote> hunkNotes,  List<ReviewGroup> groups,  List<ReviewFeature> features,  List<ChecklistItem> checklist,  List<StoredTicket> tickets,  List<TicketCheck> ticketChecks,  Map<String, String> viewed,  List<String>? hiddenTags,  List<Thread> threads,  List<Round> rounds,  List<String> queuedFixes,  String? sessionId)  $default,) {final _that = this;
 switch (_that) {
 case _Review():
-return $default(_that.id,_that.project,_that.mr,_that.baseRef,_that.headRef,_that.local,_that.folder,_that.own,_that.createdAt,_that.updatedAt,_that.fileNotes,_that.hunkNotes,_that.groups,_that.features,_that.checklist,_that.tickets,_that.ticketChecks,_that.viewed,_that.hiddenTags,_that.threads,_that.rounds,_that.sessionId);case _:
+return $default(_that.id,_that.project,_that.mr,_that.baseRef,_that.headRef,_that.local,_that.folder,_that.own,_that.createdAt,_that.updatedAt,_that.fileNotes,_that.hunkNotes,_that.groups,_that.features,_that.checklist,_that.tickets,_that.ticketChecks,_that.viewed,_that.hiddenTags,_that.threads,_that.rounds,_that.queuedFixes,_that.sessionId);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -4685,10 +4689,10 @@ return $default(_that.id,_that.project,_that.mr,_that.baseRef,_that.headRef,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String project,  MrSource? mr,  String baseRef,  String headRef,  bool local,  String? folder,  bool own,  String createdAt,  String updatedAt,  List<FileNote> fileNotes,  List<HunkNote> hunkNotes,  List<ReviewGroup> groups,  List<ReviewFeature> features,  List<ChecklistItem> checklist,  List<StoredTicket> tickets,  List<TicketCheck> ticketChecks,  Map<String, String> viewed,  List<String>? hiddenTags,  List<Thread> threads,  List<Round> rounds,  String? sessionId)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String project,  MrSource? mr,  String baseRef,  String headRef,  bool local,  String? folder,  bool own,  String createdAt,  String updatedAt,  List<FileNote> fileNotes,  List<HunkNote> hunkNotes,  List<ReviewGroup> groups,  List<ReviewFeature> features,  List<ChecklistItem> checklist,  List<StoredTicket> tickets,  List<TicketCheck> ticketChecks,  Map<String, String> viewed,  List<String>? hiddenTags,  List<Thread> threads,  List<Round> rounds,  List<String> queuedFixes,  String? sessionId)?  $default,) {final _that = this;
 switch (_that) {
 case _Review() when $default != null:
-return $default(_that.id,_that.project,_that.mr,_that.baseRef,_that.headRef,_that.local,_that.folder,_that.own,_that.createdAt,_that.updatedAt,_that.fileNotes,_that.hunkNotes,_that.groups,_that.features,_that.checklist,_that.tickets,_that.ticketChecks,_that.viewed,_that.hiddenTags,_that.threads,_that.rounds,_that.sessionId);case _:
+return $default(_that.id,_that.project,_that.mr,_that.baseRef,_that.headRef,_that.local,_that.folder,_that.own,_that.createdAt,_that.updatedAt,_that.fileNotes,_that.hunkNotes,_that.groups,_that.features,_that.checklist,_that.tickets,_that.ticketChecks,_that.viewed,_that.hiddenTags,_that.threads,_that.rounds,_that.queuedFixes,_that.sessionId);case _:
   return null;
 
 }
@@ -4700,7 +4704,7 @@ return $default(_that.id,_that.project,_that.mr,_that.baseRef,_that.headRef,_tha
 @JsonSerializable()
 
 class _Review implements Review {
-  const _Review({required this.id, required this.project, this.mr, required this.baseRef, required this.headRef, this.local = false, this.folder, this.own = false, this.createdAt = '', this.updatedAt = '',  List<FileNote> fileNotes = const [],  List<HunkNote> hunkNotes = const [],  List<ReviewGroup> groups = const [],  List<ReviewFeature> features = const [],  List<ChecklistItem> checklist = const [],  List<StoredTicket> tickets = const [],  List<TicketCheck> ticketChecks = const [],  Map<String, String> viewed = const {},  List<String>? hiddenTags,  List<Thread> threads = const [],  List<Round> rounds = const [], this.sessionId}): _fileNotes = fileNotes,_hunkNotes = hunkNotes,_groups = groups,_features = features,_checklist = checklist,_tickets = tickets,_ticketChecks = ticketChecks,_viewed = viewed,_hiddenTags = hiddenTags,_threads = threads,_rounds = rounds;
+  const _Review({required this.id, required this.project, this.mr, required this.baseRef, required this.headRef, this.local = false, this.folder, this.own = false, this.createdAt = '', this.updatedAt = '',  List<FileNote> fileNotes = const [],  List<HunkNote> hunkNotes = const [],  List<ReviewGroup> groups = const [],  List<ReviewFeature> features = const [],  List<ChecklistItem> checklist = const [],  List<StoredTicket> tickets = const [],  List<TicketCheck> ticketChecks = const [],  Map<String, String> viewed = const {},  List<String>? hiddenTags,  List<Thread> threads = const [],  List<Round> rounds = const [],  List<String> queuedFixes = const [], this.sessionId}): _fileNotes = fileNotes,_hunkNotes = hunkNotes,_groups = groups,_features = features,_checklist = checklist,_tickets = tickets,_ticketChecks = ticketChecks,_viewed = viewed,_hiddenTags = hiddenTags,_threads = threads,_rounds = rounds,_queuedFixes = queuedFixes;
   factory _Review.fromJson(Map<String, dynamic> json) => _$ReviewFromJson(json);
 
 /// "gitlab-412": provider and number, unique in its project.
@@ -4805,6 +4809,19 @@ class _Review implements Review {
   return EqualUnmodifiableListView(_rounds);
 }
 
+/// Threads whose fix was accepted while Claude worked on the branch: the
+/// fix goes on it when Claude is done. Kept here so a restart of Deck
+/// does not drop them.
+ final  List<String> _queuedFixes;
+/// Threads whose fix was accepted while Claude worked on the branch: the
+/// fix goes on it when Claude is done. Kept here so a restart of Deck
+/// does not drop them.
+@override@JsonKey() List<String> get queuedFixes {
+  if (_queuedFixes is EqualUnmodifiableListView) return _queuedFixes;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_queuedFixes);
+}
+
 /// The last Claude session on this review: answering a thread resumes
 /// it, so the diff it read is still in its context.
 @override final  String? sessionId;
@@ -4822,18 +4839,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Review&&(identical(other.id, id) || other.id == id)&&(identical(other.project, project) || other.project == project)&&(identical(other.mr, mr) || other.mr == mr)&&(identical(other.baseRef, baseRef) || other.baseRef == baseRef)&&(identical(other.headRef, headRef) || other.headRef == headRef)&&(identical(other.local, local) || other.local == local)&&(identical(other.folder, folder) || other.folder == folder)&&(identical(other.own, own) || other.own == own)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&const DeepCollectionEquality().equals(other.fileNotes, _fileNotes)&&const DeepCollectionEquality().equals(other.hunkNotes, _hunkNotes)&&const DeepCollectionEquality().equals(other.groups, _groups)&&const DeepCollectionEquality().equals(other.features, _features)&&const DeepCollectionEquality().equals(other.checklist, _checklist)&&const DeepCollectionEquality().equals(other.tickets, _tickets)&&const DeepCollectionEquality().equals(other.ticketChecks, _ticketChecks)&&const DeepCollectionEquality().equals(other.viewed, _viewed)&&const DeepCollectionEquality().equals(other.hiddenTags, _hiddenTags)&&const DeepCollectionEquality().equals(other.threads, _threads)&&const DeepCollectionEquality().equals(other.rounds, _rounds)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Review&&(identical(other.id, id) || other.id == id)&&(identical(other.project, project) || other.project == project)&&(identical(other.mr, mr) || other.mr == mr)&&(identical(other.baseRef, baseRef) || other.baseRef == baseRef)&&(identical(other.headRef, headRef) || other.headRef == headRef)&&(identical(other.local, local) || other.local == local)&&(identical(other.folder, folder) || other.folder == folder)&&(identical(other.own, own) || other.own == own)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&const DeepCollectionEquality().equals(other.fileNotes, _fileNotes)&&const DeepCollectionEquality().equals(other.hunkNotes, _hunkNotes)&&const DeepCollectionEquality().equals(other.groups, _groups)&&const DeepCollectionEquality().equals(other.features, _features)&&const DeepCollectionEquality().equals(other.checklist, _checklist)&&const DeepCollectionEquality().equals(other.tickets, _tickets)&&const DeepCollectionEquality().equals(other.ticketChecks, _ticketChecks)&&const DeepCollectionEquality().equals(other.viewed, _viewed)&&const DeepCollectionEquality().equals(other.hiddenTags, _hiddenTags)&&const DeepCollectionEquality().equals(other.threads, _threads)&&const DeepCollectionEquality().equals(other.rounds, _rounds)&&const DeepCollectionEquality().equals(other.queuedFixes, _queuedFixes)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hashAll([runtimeType,id,project,mr,baseRef,headRef,local,folder,own,createdAt,updatedAt,const DeepCollectionEquality().hash(_fileNotes),const DeepCollectionEquality().hash(_hunkNotes),const DeepCollectionEquality().hash(_groups),const DeepCollectionEquality().hash(_features),const DeepCollectionEquality().hash(_checklist),const DeepCollectionEquality().hash(_tickets),const DeepCollectionEquality().hash(_ticketChecks),const DeepCollectionEquality().hash(_viewed),const DeepCollectionEquality().hash(_hiddenTags),const DeepCollectionEquality().hash(_threads),const DeepCollectionEquality().hash(_rounds),sessionId]);
+    return Object.hashAll([runtimeType,id,project,mr,baseRef,headRef,local,folder,own,createdAt,updatedAt,const DeepCollectionEquality().hash(_fileNotes),const DeepCollectionEquality().hash(_hunkNotes),const DeepCollectionEquality().hash(_groups),const DeepCollectionEquality().hash(_features),const DeepCollectionEquality().hash(_checklist),const DeepCollectionEquality().hash(_tickets),const DeepCollectionEquality().hash(_ticketChecks),const DeepCollectionEquality().hash(_viewed),const DeepCollectionEquality().hash(_hiddenTags),const DeepCollectionEquality().hash(_threads),const DeepCollectionEquality().hash(_rounds),const DeepCollectionEquality().hash(_queuedFixes),sessionId]);
 }
 
 @override
 String toString() {
-    return 'Review(id: $id, project: $project, mr: $mr, baseRef: $baseRef, headRef: $headRef, local: $local, folder: $folder, own: $own, createdAt: $createdAt, updatedAt: $updatedAt, fileNotes: $fileNotes, hunkNotes: $hunkNotes, groups: $groups, features: $features, checklist: $checklist, tickets: $tickets, ticketChecks: $ticketChecks, viewed: $viewed, hiddenTags: $hiddenTags, threads: $threads, rounds: $rounds, sessionId: $sessionId)';
+    return 'Review(id: $id, project: $project, mr: $mr, baseRef: $baseRef, headRef: $headRef, local: $local, folder: $folder, own: $own, createdAt: $createdAt, updatedAt: $updatedAt, fileNotes: $fileNotes, hunkNotes: $hunkNotes, groups: $groups, features: $features, checklist: $checklist, tickets: $tickets, ticketChecks: $ticketChecks, viewed: $viewed, hiddenTags: $hiddenTags, threads: $threads, rounds: $rounds, queuedFixes: $queuedFixes, sessionId: $sessionId)';
 }
 
 
@@ -4844,7 +4861,7 @@ abstract mixin class _$ReviewCopyWith<$Res> implements $ReviewCopyWith<$Res> {
   factory _$ReviewCopyWith(_Review value, $Res Function(_Review) _then) = __$ReviewCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String project, MrSource? mr, String baseRef, String headRef, bool local, String? folder, bool own, String createdAt, String updatedAt, List<FileNote> fileNotes, List<HunkNote> hunkNotes, List<ReviewGroup> groups, List<ReviewFeature> features, List<ChecklistItem> checklist, List<StoredTicket> tickets, List<TicketCheck> ticketChecks, Map<String, String> viewed, List<String>? hiddenTags, List<Thread> threads, List<Round> rounds, String? sessionId
+ String id, String project, MrSource? mr, String baseRef, String headRef, bool local, String? folder, bool own, String createdAt, String updatedAt, List<FileNote> fileNotes, List<HunkNote> hunkNotes, List<ReviewGroup> groups, List<ReviewFeature> features, List<ChecklistItem> checklist, List<StoredTicket> tickets, List<TicketCheck> ticketChecks, Map<String, String> viewed, List<String>? hiddenTags, List<Thread> threads, List<Round> rounds, List<String> queuedFixes, String? sessionId
 });
 
 
@@ -4861,7 +4878,7 @@ class __$ReviewCopyWithImpl<$Res>
 
 /// Create a copy of Review
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? project = null,Object? mr = freezed,Object? baseRef = null,Object? headRef = null,Object? local = null,Object? folder = freezed,Object? own = null,Object? createdAt = null,Object? updatedAt = null,Object? fileNotes = null,Object? hunkNotes = null,Object? groups = null,Object? features = null,Object? checklist = null,Object? tickets = null,Object? ticketChecks = null,Object? viewed = null,Object? hiddenTags = freezed,Object? threads = null,Object? rounds = null,Object? sessionId = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? project = null,Object? mr = freezed,Object? baseRef = null,Object? headRef = null,Object? local = null,Object? folder = freezed,Object? own = null,Object? createdAt = null,Object? updatedAt = null,Object? fileNotes = null,Object? hunkNotes = null,Object? groups = null,Object? features = null,Object? checklist = null,Object? tickets = null,Object? ticketChecks = null,Object? viewed = null,Object? hiddenTags = freezed,Object? threads = null,Object? rounds = null,Object? queuedFixes = null,Object? sessionId = freezed,}) {
   return _then(_Review(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,project: null == project ? _self.project : project // ignore: cast_nullable_to_non_nullable
@@ -4884,7 +4901,8 @@ as List<TicketCheck>,viewed: null == viewed ? _self._viewed : viewed // ignore: 
 as Map<String, String>,hiddenTags: freezed == hiddenTags ? _self._hiddenTags : hiddenTags // ignore: cast_nullable_to_non_nullable
 as List<String>?,threads: null == threads ? _self._threads : threads // ignore: cast_nullable_to_non_nullable
 as List<Thread>,rounds: null == rounds ? _self._rounds : rounds // ignore: cast_nullable_to_non_nullable
-as List<Round>,sessionId: freezed == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
+as List<Round>,queuedFixes: null == queuedFixes ? _self._queuedFixes : queuedFixes // ignore: cast_nullable_to_non_nullable
+as List<String>,sessionId: freezed == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

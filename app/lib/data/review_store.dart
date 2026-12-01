@@ -520,12 +520,13 @@ class ReviewService {
     var t = thread(threadId);
     if (decision != null && !decisions.contains(decision)) throw ReviewError('decision must be one of ${decisions.join(', ')}');
     if (decision == 'accept' && t.answer == null) throw ReviewError('Thread $threadId has nothing to post');
-    final queue = _queued.putIfAbsent(_reviewKey, () => {})..remove(threadId);
+    final queue = {...review.queuedFixes}..remove(threadId);
+    review = review.copyWith(queuedFixes: [...queue]);
     if (t.fix case final fix? when fix != 'uncommitted') {
       final status = (await fixStatuses())[t.id]?.state;
       if (decision == 'accept' && _needsPick(status)) {
         if (defer) {
-          queue.add(threadId);
+          review = review.copyWith(queuedFixes: [...queue..add(threadId)]);
         } else {
           t = await _locked(() => _pick(t, fix));
         }
@@ -544,22 +545,16 @@ class ReviewService {
 
   /// Puts every fix accepted while Claude worked on the branch.
   Future<void> applyQueued() async {
-    final ids = [...?_queued[_reviewKey]];
-    for (final id in ids) {
-      final t = thread(id);
-      _queued[_reviewKey]!.remove(id);
+    for (final id in [...review.queuedFixes]) {
+      await _save(review.copyWith(queuedFixes: [...review.queuedFixes.where((x) => x != id)]));
+      final t = review.threads.where((t) => t.id == id).firstOrNull;
+      if (t == null) continue;
       if (t.decision != 'accept' || t.fix == null || t.fix == 'uncommitted') continue;
       if (!_needsPick((await fixStatuses())[id]?.state)) continue;
       final picked = await _locked(() => _pick(t, t.fix!));
       await _put(thread(id).copyWith(fix: picked.fix, fixRevert: picked.fixRevert, answer: picked.answer, updatedAt: _now()));
     }
   }
-
-  /// Fixes accepted while Claude worked, per review: they go on the branch
-  /// when it is done. In memory: a session does not outlive the app.
-  static final _queued = <String, Set<String>>{};
-
-  String get _reviewKey => '$root|${review.project}|${review.id}';
 
   /// One write at a time on a branch, whichever review or call asks: an
   /// Accept's cherry pick and a mark_fixed never interleave.
@@ -752,7 +747,7 @@ class ReviewService {
       final pushed = remote != null && await _ancestor(fix, remote);
       final reverted = t.fixRevert != null && await _ancestor(t.fixRevert!, review.headRef);
       final aside = switch (t.decision) {
-        'accept' when _queued[_reviewKey]?.contains(t.id) ?? false => 'queued',
+        'accept' when review.queuedFixes.contains(t.id) => 'queued',
         'accept' => 'gone',
         'reject' => 'dropped',
         _ => 'pending',

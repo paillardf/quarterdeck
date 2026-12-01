@@ -258,6 +258,7 @@ _Review _$ReviewFromJson(Map<String, dynamic> json) => _Review(
   hiddenTags: (json['hiddenTags'] as List<dynamic>?)?.map((e) => e as String).toList(),
   threads: (json['threads'] as List<dynamic>?)?.map((e) => Thread.fromJson(e as Map<String, dynamic>)).toList() ?? const [],
   rounds: (json['rounds'] as List<dynamic>?)?.map((e) => Round.fromJson(e as Map<String, dynamic>)).toList() ?? const [],
+  queuedFixes: (json['queuedFixes'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [],
   sessionId: json['sessionId'] as String?,
 );
 
@@ -283,5 +284,6 @@ Map<String, dynamic> _$ReviewToJson(_Review instance) => <String, dynamic>{
   'hiddenTags': ?instance.hiddenTags,
   'threads': instance.threads.map((e) => e.toJson()).toList(),
   'rounds': instance.rounds.map((e) => e.toJson()).toList(),
+  'queuedFixes': instance.queuedFixes,
   'sessionId': ?instance.sessionId,
 };

@@ -487,6 +487,18 @@ void main() {
       await expectLater(s.setDecision(t.id, 'reject', defer: true), refused('Claude is changing'));
     });
 
+    test('a queued fix outlives a restart of Deck', () async {
+      final t = await finding();
+      final fix = await commit('a.txt', 'a\n');
+      await s.markFixed(t.id, body: 'Fixed.', commit: fix);
+      await s.setDecision(t.id, 'accept', defer: true);
+      s = ReviewService(s.store, s.store.load('app', 'gitlab-7')!, root);
+      expect((await s.fixStatuses())[t.id]?.state, 'queued');
+      await s.applyQueued();
+      expect(await revParse(root, 'HEAD'), fix);
+      expect(s.store.load('app', 'gitlab-7')!.queuedFixes, isEmpty);
+    });
+
     test('an Accept and a mark_fixed at the same time take turns on the branch', () async {
       final a = await finding(), b = await finding(3);
       final first = await commit('a.txt', 'a\n');

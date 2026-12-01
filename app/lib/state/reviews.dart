@@ -778,7 +778,8 @@ class Reviews extends _$Reviews implements ReviewBackend {
   Future<PublishPreview> previewPublish(ReviewKey key, String verdict, bool summary) async {
     final s = await _service(key);
     // Your own merge request: replies only, no verdict, no summary.
-    return s.review.own ? previewReview(s, verdict: 'comment', summary: false) : previewReview(s, verdict: verdict, summary: summary);
+    final busy = _onBranch(key);
+    return s.review.own ? previewReview(s, verdict: 'comment', summary: false, busy: busy) : previewReview(s, verdict: verdict, summary: summary, busy: busy);
   }
 
   /// Pushes the accepted fixes, then posts the answers, as new discussions

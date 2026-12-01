@@ -95,7 +95,10 @@ Future<String> _summary(
 
 /// The same plan a publish follows, the summary rendered, nothing sent and
 /// no round opened: the reviewer reads what would go out before deciding.
-Future<PublishPreview> previewReview(ReviewService s, {required String verdict, bool summary = true}) async {
+///
+/// [busy]: Claude works on the branch, so the fixes accepted meanwhile stay
+/// queued. Otherwise the publish puts them on the branch and pushes them.
+Future<PublishPreview> previewReview(ReviewService s, {required String verdict, bool summary = true, bool busy = false}) async {
   if (s.review.mr == null) throw ReviewError('This review has no merge request to publish to.');
   final snap = await s.snapshot();
   final unpushed = await s.unpushedFixes(pushing: true);
@@ -104,12 +107,14 @@ Future<PublishPreview> previewReview(ReviewService s, {required String verdict, 
   final replies = plannedReplies(s.review.threads, {for (final p in plan.post) p.thread.id}, unpushed: unpushed).length;
   final last = s.review.rounds.lastOrNull;
   final number = last != null && last.publishedAt == null ? last.number : (last?.number ?? 0) + 1;
+  final fixes = (await s.fixStatuses()).values;
   return PublishPreview(
     roundNumber: number,
     posting: posting,
     skipped: plan.skipped,
     replies: replies,
-    pushes: (await s.fixStatuses()).values.where((f) => f.state == 'local').length,
+    pushes: fixes.where((f) => f.state == 'local' || (!busy && f.state == 'queued')).length,
+    queued: busy ? fixes.where((f) => f.state == 'queued').length : 0,
     summary: summary ? await _summary(s, snap, round: number, verdict: verdict, published: posting, skipped: plan.skipped.length, replies: replies) : null,
   );
 }

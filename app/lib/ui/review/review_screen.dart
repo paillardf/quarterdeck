@@ -286,10 +286,18 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     }
   }
 
-  void _showFix(String sha) => showDialog<void>(
-    context: context,
-    builder: (_) => FixDiffDialog(sha: sha, files: _reviews.fixDiff(_key, sha)),
-  );
+  /// The fix's diff, with Accept and Reject for the thread it answers when
+  /// that thread can be decided: it has an answer and waits on nobody.
+  void _showFix(String sha) {
+    final id = _fixes.entries.where((e) => e.value.sha == sha).firstOrNull?.key;
+    final t = ref.read(reviewProvider(_key)).value?.threads.where((t) => t.id == id).firstOrNull;
+    final decidable = t != null && t.answer != null && !t.waiting;
+    showDialog<void>(
+      context: context,
+      builder: (_) =>
+          FixDiffDialog(sha: sha, files: _reviews.fixDiff(_key, sha), accepted: t?.decision == 'accept', onDecide: decidable ? (d) => _decide(t, d) : null),
+    );
+  }
 
   Widget _threadCard(Thread t, {bool outdated = false, bool own = false}) => ThreadCard(
     thread: t,

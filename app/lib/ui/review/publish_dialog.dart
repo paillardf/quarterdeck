@@ -188,6 +188,12 @@ class _PublishDialogState extends State<PublishDialog> {
                                 'Pushes ${_plural(p.pushes, 'accepted fix', 'accepted fixes')} to ${mr.sourceBranch} first.',
                                 style: t.bodySmall!.copyWith(color: c.blue),
                               ),
+                            if (p.queued > 0)
+                              Text(
+                                '${_plural(p.queued, 'accepted fix', 'accepted fixes')} wait for Claude, whose session on this review is open. '
+                                'They go on ${mr.sourceBranch} when it ends: close its terminal to send them.',
+                                style: t.bodySmall!.copyWith(color: c.orange),
+                              ),
                             for (final s in p.skipped) Text('• ${s.reason}. It keeps its answer for the next round.', style: t.bodySmall),
                             const SizedBox(height: 6),
                             for (final th in p.posting)

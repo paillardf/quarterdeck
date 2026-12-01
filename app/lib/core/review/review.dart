@@ -294,6 +294,11 @@ abstract class Review with _$Review {
     @Default([]) List<Thread> threads,
     @Default([]) List<Round> rounds,
 
+    /// Threads whose fix was accepted while Claude worked on the branch: the
+    /// fix goes on it when Claude is done. Kept here so a restart of Deck
+    /// does not drop them.
+    @Default([]) List<String> queuedFixes,
+
     /// The last Claude session on this review: answering a thread resumes
     /// it, so the diff it read is still in its context.
     String? sessionId,

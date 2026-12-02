@@ -56,6 +56,9 @@ abstract class Triage with _$Triage {
     /// You reopened a card Deck closed: Deck does not close it again.
     @Default(false) bool keepOpen,
 
+    /// Closed as noise ("Won't Do"): like done, but not in your activity.
+    @Default(false) bool wontDo,
+
     /// The last Claude session started from this card (its id), to show its progress.
     String? session,
 

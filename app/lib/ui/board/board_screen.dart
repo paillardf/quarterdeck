@@ -84,13 +84,23 @@ class _BoardScreenState extends ConsumerState<BoardScreen> {
     final c = i.card, project = workProject(c, cfg.projects);
     if ((a == CardAction.review || a == CardAction.feedback) && project?.repo != null && c.iid != null) {
       final own = a == CardAction.feedback;
-      _toast(own ? 'Preparing the feedback on ${c.ref}' : 'Preparing the review of ${c.ref}');
       unawaited(_start(c.key));
+      // Open Review (Deck holds one already): the page opens at once.
+      final exists = (await ref.read(projectReviewsProvider(project!.id).future)).any((r) => r.id == '${c.provider}-${c.iid}');
       if (!mounted) return;
+      if (exists) {
+        try {
+          await startReview(context, ref, project.id, c.provider, c.iid!, own: own);
+        } catch (e) {
+          _toast('Could not open the review: $e');
+        }
+        return;
+      }
+      _toast(own ? 'Preparing the feedback on ${c.ref}' : 'Preparing the review of ${c.ref}');
       // Stays on the board: a toast offers to open the review once it is ready.
       final messenger = ScaffoldMessenger.of(context);
       unawaited(
-        startReview(context, ref, project!.id, c.provider, c.iid!, own: own, go: false).catchError((Object e) {
+        startReview(context, ref, project.id, c.provider, c.iid!, own: own, go: false).catchError((Object e) {
           messenger.showSnackBar(SnackBar(content: Text('Could not open the review: $e'), behavior: SnackBarBehavior.floating, width: 420));
         }),
       );
@@ -176,9 +186,12 @@ class _BoardScreenState extends ConsumerState<BoardScreen> {
       case CardMenu.done:
         await b.setTriage(k, t.copyWith(done: true));
         _toast('${i.card.ref} marked done');
+      case CardMenu.wontDo:
+        await b.setTriage(k, t.copyWith(done: true, wontDo: true));
+        _toast("${i.card.ref}: won't do");
       case CardMenu.reopen:
         // Reopening what Deck closed keeps Deck from closing it again.
-        await b.setTriage(k, t.copyWith(done: false, doneReason: null, doneAt: null, keepOpen: t.doneReason != null));
+        await b.setTriage(k, t.copyWith(done: false, wontDo: false, doneReason: null, doneAt: null, keepOpen: t.doneReason != null));
       case CardMenu.notNow:
         await b.setTriage(k, t.copyWith(startedAt: null));
       case CardMenu.start:
@@ -195,6 +208,7 @@ class _BoardScreenState extends ConsumerState<BoardScreen> {
   Future<void> _onDrop(BoardItem i, FlowDrop to) => _onMenu(i, switch (to) {
     FlowDrop.doing => CardMenu.start,
     FlowDrop.done => CardMenu.done,
+    FlowDrop.wontDo => CardMenu.wontDo,
     FlowDrop.next => i.slot == Slot.done ? CardMenu.reopen : CardMenu.notNow,
   });
 
@@ -624,6 +638,9 @@ class _LiveCard extends ConsumerWidget {
 /// Wraps a card: drag it, drop another card on it to link the two. While the
 /// pointer is on a card, or its terminal tab is shown, its linked cards light
 /// up in indigo.
+/// The card being dragged, if any: drop zones that only matter then show.
+final draggedCard = ValueNotifier<BoardItem?>(null);
+
 class LinkTarget extends ConsumerWidget {
   const LinkTarget({super.key, required this.item, required this.child});
 
@@ -649,6 +666,8 @@ class LinkTarget extends ConsumerWidget {
         },
         builder: (context, over, _) => Draggable<BoardItem>(
           data: item,
+          onDragStarted: () => draggedCard.value = item,
+          onDragEnd: (_) => draggedCard.value = null,
           dragAnchorStrategy: pointerDragAnchorStrategy,
           feedback: DragGhost(item: item),
           childWhenDragging: Opacity(opacity: .35, child: child),
@@ -766,7 +785,7 @@ class _FlowBoardState extends State<_FlowBoard> {
   Widget build(BuildContext context) {
     final f = widget.flow, c = context.c;
     // Dropping a card on a column (not on a card) moves it there.
-    Widget column(String title, String sub, List<Widget> children, {String? empty, FlowDrop? drop, String? dropLabel}) => Expanded(
+    Widget column(String title, String sub, List<Widget> children, {String? empty, FlowDrop? drop, String? dropLabel, Widget? footer}) => Expanded(
       child: DragTarget<BoardItem>(
         onWillAcceptWithDetails: (d) => drop != null && canDrop(d.data, drop),
         onAcceptWithDetails: (d) => widget.onDrop(d.data, drop!),
@@ -808,6 +827,7 @@ class _FlowBoardState extends State<_FlowBoard> {
                   ],
                 ),
               ),
+              ?footer,
             ],
           ),
         ),
@@ -872,12 +892,59 @@ class _FlowBoardState extends State<_FlowBoard> {
                   child: TextButton(onPressed: widget.onSnoozed, child: Text('${f.snoozed} snoozed')),
                 ),
             ]),
-            column('Done today', '${f.done.length}', drop: FlowDrop.done, dropLabel: 'Drop: mark done', empty: 'Nothing closed yet today.', [
-              for (final i in f.done) _row(i),
-            ]),
+            column(
+              'Done today',
+              '${f.done.length}',
+              drop: FlowDrop.done,
+              dropLabel: 'Drop: mark done',
+              empty: 'Nothing closed yet today.',
+              footer: const _WontDoZone(),
+              [for (final i in f.done) _row(i)],
+            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Under Done today while a card is dragged: dropped here, it closes as
+/// noise (Won't Do), out of your activity.
+class _WontDoZone extends StatelessWidget {
+  const _WontDoZone();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return ValueListenableBuilder(
+      valueListenable: draggedCard,
+      builder: (context, item, _) => item == null || !canDrop(item, FlowDrop.wontDo)
+          ? const SizedBox.shrink()
+          : DragTarget<BoardItem>(
+              onWillAcceptWithDetails: (d) => canDrop(d.data, FlowDrop.wontDo),
+              onAcceptWithDetails: (d) => context.findAncestorStateOfType<_FlowBoardState>()?.widget.onDrop(d.data, FlowDrop.wontDo),
+              builder: (context, over, _) => Container(
+                height: 64,
+                margin: const EdgeInsets.fromLTRB(2, 0, 2, 16),
+                decoration: BoxDecoration(
+                  color: over.isEmpty ? Colors.transparent : c.label2.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: over.isEmpty ? c.sep : c.label2, width: over.isEmpty ? 1 : 2),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.do_not_disturb_on_outlined, size: 18, color: c.label2),
+                    const SizedBox(width: 8),
+                    Text(
+                      "Won't do",
+                      style: context.t.bodyMedium!.copyWith(fontWeight: FontWeight.w600, color: c.label2),
+                    ),
+                    Text('  ·  not in your activity', style: context.t.bodySmall),
+                  ],
+                ),
+              ),
+            ),
     );
   }
 }

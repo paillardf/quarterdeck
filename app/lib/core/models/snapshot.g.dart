@@ -37,6 +37,7 @@ _Triage _$TriageFromJson(Map<String, dynamic> json) => _Triage(
   startedAt: json['startedAt'] == null ? null : DateTime.parse(json['startedAt'] as String),
   doneReason: json['doneReason'] as String?,
   keepOpen: json['keepOpen'] as bool? ?? false,
+  wontDo: json['wontDo'] as bool? ?? false,
   session: json['session'] as String?,
   silent: json['silent'] as bool? ?? false,
 );
@@ -52,6 +53,7 @@ Map<String, dynamic> _$TriageToJson(_Triage instance) => <String, dynamic>{
   'startedAt': ?instance.startedAt?.toIso8601String(),
   'doneReason': ?instance.doneReason,
   'keepOpen': instance.keepOpen,
+  'wontDo': instance.wontDo,
   'session': ?instance.session,
   'silent': instance.silent,
 };

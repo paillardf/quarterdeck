@@ -9,7 +9,7 @@ import '../parts.dart';
 import '../theme.dart';
 import 'board_model.dart';
 
-enum CardMenu { open, reload, reopen, urgent, pin, up, down, snooze1, snooze3, snooze7, snoozeForever, unsnooze, note, done, notNow, start, delete }
+enum CardMenu { open, reload, reopen, urgent, pin, up, down, snooze1, snooze3, snooze7, snoozeForever, unsnooze, note, done, wontDo, notNow, start, delete }
 
 Color accent(BuildContext context, String name) {
   final c = context.c;
@@ -125,7 +125,7 @@ class CardTile extends StatelessWidget {
       TagTone.neutral => c.label2,
     };
     final tags = [
-      if (item.slot == Slot.done) StatusTag(t.doneReason == null ? 'Done' : 'Done: ${t.doneReason}', c.green),
+      if (item.slot == Slot.done) t.wontDo ? StatusTag("Won't Do", c.label2) : StatusTag(t.doneReason == null ? 'Done' : 'Done: ${t.doneReason}', c.green),
       if (item.slot == Slot.snoozed) StatusTag(t.snoozeUntil!.year >= 9999 ? 'Snoozed indefinitely' : 'Snoozed until ${shortDate(t.snoozeUntil!)}', c.indigo),
       for (final g in e.tags) StatusTag(g.label, tone(g.tone)),
     ];
@@ -375,7 +375,7 @@ class CardRow extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         [
-                          done ? item.triage.doneReason ?? 'You marked it done.' : e.next,
+                          done ? (item.triage.wontDo ? "Won't do." : item.triage.doneReason ?? 'You marked it done.') : e.next,
                           ago(done ? item.triage.doneAt : e.updatedAt, now),
                         ].where((x) => x.isNotEmpty).join('  ·  '),
                         maxLines: 2,
@@ -791,6 +791,7 @@ class CardMenuButton extends StatelessWidget {
           if (item.card.url.isNotEmpty) mi(CardMenu.open, Icons.open_in_new_rounded, 'Open'),
           mi(CardMenu.reload, Icons.refresh_rounded, 'Reload Card'),
           if (t.done) mi(CardMenu.reopen, Icons.undo_rounded, 'Mark Not Done') else if (canDone) mi(CardMenu.done, Icons.check_rounded, 'Mark Done'),
+          if (!t.done) mi(CardMenu.wontDo, Icons.do_not_disturb_on_outlined, "Won't Do"),
           if (t.startedAt != null && !t.done) mi(CardMenu.notNow, Icons.pause_rounded, 'Not Now'),
           if (t.startedAt == null && !t.done) mi(CardMenu.start, Icons.play_arrow_rounded, 'Start'),
           const PopupMenuDivider(),

@@ -325,6 +325,8 @@ BoardState sampleBoard() {
     triage: {
       'calendar:e3': const Triage(silent: true),
       'todo:2': Triage(done: true, doneReason: 'MR merged', doneAt: _now.subtract(const Duration(hours: 1))),
+      // Noise closed with Won't Do: in the Done view, not in Done today.
+      'todo:3': Triage(done: true, wontDo: true, doneAt: _now.subtract(const Duration(hours: 2))),
       mrKey('gitlab', 'acme/backend', 77): Triage(session: 's1', startedAt: _now.subtract(const Duration(hours: 2))),
       'slack:C1/3': Triage(startedAt: _now.subtract(const Duration(minutes: 30))),
     },
@@ -351,6 +353,13 @@ BoardState sampleBoard() {
           'from': 'backend!77',
           'url': 'https://gitlab.com/acme/backend/-/merge_requests/77',
         }, _now).copyWith(key: 'todo:2'),
+        classifyTodo({
+          'title': 'Sign up for the partner webinar',
+          'need': 'Register before the seats run out.',
+          'source': 'mail',
+          'from': 'Acme Events',
+          'url': '',
+        }, _now).copyWith(key: 'todo:3'),
       ]),
     },
   );

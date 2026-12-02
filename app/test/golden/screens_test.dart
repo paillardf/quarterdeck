@@ -229,6 +229,21 @@ void main() {
       },
     ),
   );
+  // A card dragged on the board: Won't Do shows under Done today.
+  testWidgets(
+    'board, drag to won\'t do',
+    (t) => shot(
+      t,
+      'board_wont_do_drop',
+      go: (t) async {
+        final g = await t.startGesture(t.getCenter(find.text('Add the paywall A/B test flag').first), kind: PointerDeviceKind.mouse);
+        await g.moveBy(const Offset(20, 0));
+        await t.pump();
+        await g.moveTo(t.getCenter(find.text("Won't do")));
+        await t.pump(const Duration(milliseconds: 200));
+      },
+    ),
+  );
   // A project's ⋯: a new session or task, its folder, its group.
   testWidgets(
     'board, project menu',

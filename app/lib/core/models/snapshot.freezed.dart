@@ -325,7 +325,8 @@ mixin _$Triage {
 /// done or "Not now".
  DateTime? get startedAt;/// Why Deck closed it itself (MR merged, you replied). Null when you did.
  String? get doneReason;/// You reopened a card Deck closed: Deck does not close it again.
- bool get keepOpen;/// The last Claude session started from this card (its id), to show its progress.
+ bool get keepOpen;/// Closed as noise ("Won't Do"): like done, but not in your activity.
+ bool get wontDo;/// The last Claude session started from this card (its id), to show its progress.
  String? get session;/// Meetings only: no alarm for this one.
  bool get silent;
 /// Create a copy of Triage
@@ -341,20 +342,20 @@ $TriageCopyWith<Triage> get copyWith => _$TriageCopyWithImpl<Triage>(this as Tri
 @override
 bool operator ==(Object other) {
   final _this = this as Triage;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Triage&&(identical(other.pin, _this.pin) || other.pin == _this.pin)&&(identical(other.urgent, _this.urgent) || other.urgent == _this.urgent)&&(identical(other.boost, _this.boost) || other.boost == _this.boost)&&(identical(other.snoozeUntil, _this.snoozeUntil) || other.snoozeUntil == _this.snoozeUntil)&&(identical(other.note, _this.note) || other.note == _this.note)&&(identical(other.done, _this.done) || other.done == _this.done)&&(identical(other.doneAt, _this.doneAt) || other.doneAt == _this.doneAt)&&(identical(other.startedAt, _this.startedAt) || other.startedAt == _this.startedAt)&&(identical(other.doneReason, _this.doneReason) || other.doneReason == _this.doneReason)&&(identical(other.keepOpen, _this.keepOpen) || other.keepOpen == _this.keepOpen)&&(identical(other.session, _this.session) || other.session == _this.session)&&(identical(other.silent, _this.silent) || other.silent == _this.silent));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Triage&&(identical(other.pin, _this.pin) || other.pin == _this.pin)&&(identical(other.urgent, _this.urgent) || other.urgent == _this.urgent)&&(identical(other.boost, _this.boost) || other.boost == _this.boost)&&(identical(other.snoozeUntil, _this.snoozeUntil) || other.snoozeUntil == _this.snoozeUntil)&&(identical(other.note, _this.note) || other.note == _this.note)&&(identical(other.done, _this.done) || other.done == _this.done)&&(identical(other.doneAt, _this.doneAt) || other.doneAt == _this.doneAt)&&(identical(other.startedAt, _this.startedAt) || other.startedAt == _this.startedAt)&&(identical(other.doneReason, _this.doneReason) || other.doneReason == _this.doneReason)&&(identical(other.keepOpen, _this.keepOpen) || other.keepOpen == _this.keepOpen)&&(identical(other.wontDo, _this.wontDo) || other.wontDo == _this.wontDo)&&(identical(other.session, _this.session) || other.session == _this.session)&&(identical(other.silent, _this.silent) || other.silent == _this.silent));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Triage;
-  return Object.hash(runtimeType,_this.pin,_this.urgent,_this.boost,_this.snoozeUntil,_this.note,_this.done,_this.doneAt,_this.startedAt,_this.doneReason,_this.keepOpen,_this.session,_this.silent);
+  return Object.hash(runtimeType,_this.pin,_this.urgent,_this.boost,_this.snoozeUntil,_this.note,_this.done,_this.doneAt,_this.startedAt,_this.doneReason,_this.keepOpen,_this.wontDo,_this.session,_this.silent);
 }
 
 @override
 String toString() {
   final _this = this as Triage;
-  return 'Triage(pin: ${_this.pin}, urgent: ${_this.urgent}, boost: ${_this.boost}, snoozeUntil: ${_this.snoozeUntil}, note: ${_this.note}, done: ${_this.done}, doneAt: ${_this.doneAt}, startedAt: ${_this.startedAt}, doneReason: ${_this.doneReason}, keepOpen: ${_this.keepOpen}, session: ${_this.session}, silent: ${_this.silent})';
+  return 'Triage(pin: ${_this.pin}, urgent: ${_this.urgent}, boost: ${_this.boost}, snoozeUntil: ${_this.snoozeUntil}, note: ${_this.note}, done: ${_this.done}, doneAt: ${_this.doneAt}, startedAt: ${_this.startedAt}, doneReason: ${_this.doneReason}, keepOpen: ${_this.keepOpen}, wontDo: ${_this.wontDo}, session: ${_this.session}, silent: ${_this.silent})';
 }
 
 
@@ -365,7 +366,7 @@ abstract mixin class $TriageCopyWith<$Res>  {
   factory $TriageCopyWith(Triage value, $Res Function(Triage) _then) = _$TriageCopyWithImpl;
 @useResult
 $Res call({
- bool pin, bool urgent, int boost, DateTime? snoozeUntil, String? note, bool done, DateTime? doneAt, DateTime? startedAt, String? doneReason, bool keepOpen, String? session, bool silent
+ bool pin, bool urgent, int boost, DateTime? snoozeUntil, String? note, bool done, DateTime? doneAt, DateTime? startedAt, String? doneReason, bool keepOpen, bool wontDo, String? session, bool silent
 });
 
 
@@ -382,7 +383,7 @@ class _$TriageCopyWithImpl<$Res>
 
 /// Create a copy of Triage
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? pin = null,Object? urgent = null,Object? boost = null,Object? snoozeUntil = freezed,Object? note = freezed,Object? done = null,Object? doneAt = freezed,Object? startedAt = freezed,Object? doneReason = freezed,Object? keepOpen = null,Object? session = freezed,Object? silent = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? pin = null,Object? urgent = null,Object? boost = null,Object? snoozeUntil = freezed,Object? note = freezed,Object? done = null,Object? doneAt = freezed,Object? startedAt = freezed,Object? doneReason = freezed,Object? keepOpen = null,Object? wontDo = null,Object? session = freezed,Object? silent = null,}) {
   return _then(Triage(
 pin: null == pin ? _self.pin : pin // ignore: cast_nullable_to_non_nullable
 as bool,urgent: null == urgent ? _self.urgent : urgent // ignore: cast_nullable_to_non_nullable
@@ -394,6 +395,7 @@ as bool,doneAt: freezed == doneAt ? _self.doneAt : doneAt // ignore: cast_nullab
 as DateTime?,startedAt: freezed == startedAt ? _self.startedAt : startedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,doneReason: freezed == doneReason ? _self.doneReason : doneReason // ignore: cast_nullable_to_non_nullable
 as String?,keepOpen: null == keepOpen ? _self.keepOpen : keepOpen // ignore: cast_nullable_to_non_nullable
+as bool,wontDo: null == wontDo ? _self.wontDo : wontDo // ignore: cast_nullable_to_non_nullable
 as bool,session: freezed == session ? _self.session : session // ignore: cast_nullable_to_non_nullable
 as String?,silent: null == silent ? _self.silent : silent // ignore: cast_nullable_to_non_nullable
 as bool,
@@ -481,10 +483,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool pin,  bool urgent,  int boost,  DateTime? snoozeUntil,  String? note,  bool done,  DateTime? doneAt,  DateTime? startedAt,  String? doneReason,  bool keepOpen,  String? session,  bool silent)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool pin,  bool urgent,  int boost,  DateTime? snoozeUntil,  String? note,  bool done,  DateTime? doneAt,  DateTime? startedAt,  String? doneReason,  bool keepOpen,  bool wontDo,  String? session,  bool silent)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Triage() when $default != null:
-return $default(_that.pin,_that.urgent,_that.boost,_that.snoozeUntil,_that.note,_that.done,_that.doneAt,_that.startedAt,_that.doneReason,_that.keepOpen,_that.session,_that.silent);case _:
+return $default(_that.pin,_that.urgent,_that.boost,_that.snoozeUntil,_that.note,_that.done,_that.doneAt,_that.startedAt,_that.doneReason,_that.keepOpen,_that.wontDo,_that.session,_that.silent);case _:
   return orElse();
 
 }
@@ -502,10 +504,10 @@ return $default(_that.pin,_that.urgent,_that.boost,_that.snoozeUntil,_that.note,
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool pin,  bool urgent,  int boost,  DateTime? snoozeUntil,  String? note,  bool done,  DateTime? doneAt,  DateTime? startedAt,  String? doneReason,  bool keepOpen,  String? session,  bool silent)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool pin,  bool urgent,  int boost,  DateTime? snoozeUntil,  String? note,  bool done,  DateTime? doneAt,  DateTime? startedAt,  String? doneReason,  bool keepOpen,  bool wontDo,  String? session,  bool silent)  $default,) {final _that = this;
 switch (_that) {
 case _Triage():
-return $default(_that.pin,_that.urgent,_that.boost,_that.snoozeUntil,_that.note,_that.done,_that.doneAt,_that.startedAt,_that.doneReason,_that.keepOpen,_that.session,_that.silent);case _:
+return $default(_that.pin,_that.urgent,_that.boost,_that.snoozeUntil,_that.note,_that.done,_that.doneAt,_that.startedAt,_that.doneReason,_that.keepOpen,_that.wontDo,_that.session,_that.silent);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -522,10 +524,10 @@ return $default(_that.pin,_that.urgent,_that.boost,_that.snoozeUntil,_that.note,
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool pin,  bool urgent,  int boost,  DateTime? snoozeUntil,  String? note,  bool done,  DateTime? doneAt,  DateTime? startedAt,  String? doneReason,  bool keepOpen,  String? session,  bool silent)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool pin,  bool urgent,  int boost,  DateTime? snoozeUntil,  String? note,  bool done,  DateTime? doneAt,  DateTime? startedAt,  String? doneReason,  bool keepOpen,  bool wontDo,  String? session,  bool silent)?  $default,) {final _that = this;
 switch (_that) {
 case _Triage() when $default != null:
-return $default(_that.pin,_that.urgent,_that.boost,_that.snoozeUntil,_that.note,_that.done,_that.doneAt,_that.startedAt,_that.doneReason,_that.keepOpen,_that.session,_that.silent);case _:
+return $default(_that.pin,_that.urgent,_that.boost,_that.snoozeUntil,_that.note,_that.done,_that.doneAt,_that.startedAt,_that.doneReason,_that.keepOpen,_that.wontDo,_that.session,_that.silent);case _:
   return null;
 
 }
@@ -537,7 +539,7 @@ return $default(_that.pin,_that.urgent,_that.boost,_that.snoozeUntil,_that.note,
 @JsonSerializable()
 
 class _Triage implements Triage {
-  const _Triage({this.pin = false, this.urgent = false, this.boost = 0, this.snoozeUntil, this.note, this.done = false, this.doneAt, this.startedAt, this.doneReason, this.keepOpen = false, this.session, this.silent = false});
+  const _Triage({this.pin = false, this.urgent = false, this.boost = 0, this.snoozeUntil, this.note, this.done = false, this.doneAt, this.startedAt, this.doneReason, this.keepOpen = false, this.wontDo = false, this.session, this.silent = false});
   factory _Triage.fromJson(Map<String, dynamic> json) => _$TriageFromJson(json);
 
 @override@JsonKey() final  bool pin;
@@ -557,6 +559,8 @@ class _Triage implements Triage {
 @override final  String? doneReason;
 /// You reopened a card Deck closed: Deck does not close it again.
 @override@JsonKey() final  bool keepOpen;
+/// Closed as noise ("Won't Do"): like done, but not in your activity.
+@override@JsonKey() final  bool wontDo;
 /// The last Claude session started from this card (its id), to show its progress.
 @override final  String? session;
 /// Meetings only: no alarm for this one.
@@ -575,18 +579,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Triage&&(identical(other.pin, pin) || other.pin == pin)&&(identical(other.urgent, urgent) || other.urgent == urgent)&&(identical(other.boost, boost) || other.boost == boost)&&(identical(other.snoozeUntil, snoozeUntil) || other.snoozeUntil == snoozeUntil)&&(identical(other.note, note) || other.note == note)&&(identical(other.done, done) || other.done == done)&&(identical(other.doneAt, doneAt) || other.doneAt == doneAt)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.doneReason, doneReason) || other.doneReason == doneReason)&&(identical(other.keepOpen, keepOpen) || other.keepOpen == keepOpen)&&(identical(other.session, session) || other.session == session)&&(identical(other.silent, silent) || other.silent == silent));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Triage&&(identical(other.pin, pin) || other.pin == pin)&&(identical(other.urgent, urgent) || other.urgent == urgent)&&(identical(other.boost, boost) || other.boost == boost)&&(identical(other.snoozeUntil, snoozeUntil) || other.snoozeUntil == snoozeUntil)&&(identical(other.note, note) || other.note == note)&&(identical(other.done, done) || other.done == done)&&(identical(other.doneAt, doneAt) || other.doneAt == doneAt)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.doneReason, doneReason) || other.doneReason == doneReason)&&(identical(other.keepOpen, keepOpen) || other.keepOpen == keepOpen)&&(identical(other.wontDo, wontDo) || other.wontDo == wontDo)&&(identical(other.session, session) || other.session == session)&&(identical(other.silent, silent) || other.silent == silent));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,pin,urgent,boost,snoozeUntil,note,done,doneAt,startedAt,doneReason,keepOpen,session,silent);
+    return Object.hash(runtimeType,pin,urgent,boost,snoozeUntil,note,done,doneAt,startedAt,doneReason,keepOpen,wontDo,session,silent);
 }
 
 @override
 String toString() {
-    return 'Triage(pin: $pin, urgent: $urgent, boost: $boost, snoozeUntil: $snoozeUntil, note: $note, done: $done, doneAt: $doneAt, startedAt: $startedAt, doneReason: $doneReason, keepOpen: $keepOpen, session: $session, silent: $silent)';
+    return 'Triage(pin: $pin, urgent: $urgent, boost: $boost, snoozeUntil: $snoozeUntil, note: $note, done: $done, doneAt: $doneAt, startedAt: $startedAt, doneReason: $doneReason, keepOpen: $keepOpen, wontDo: $wontDo, session: $session, silent: $silent)';
 }
 
 
@@ -597,7 +601,7 @@ abstract mixin class _$TriageCopyWith<$Res> implements $TriageCopyWith<$Res> {
   factory _$TriageCopyWith(_Triage value, $Res Function(_Triage) _then) = __$TriageCopyWithImpl;
 @override @useResult
 $Res call({
- bool pin, bool urgent, int boost, DateTime? snoozeUntil, String? note, bool done, DateTime? doneAt, DateTime? startedAt, String? doneReason, bool keepOpen, String? session, bool silent
+ bool pin, bool urgent, int boost, DateTime? snoozeUntil, String? note, bool done, DateTime? doneAt, DateTime? startedAt, String? doneReason, bool keepOpen, bool wontDo, String? session, bool silent
 });
 
 
@@ -614,7 +618,7 @@ class __$TriageCopyWithImpl<$Res>
 
 /// Create a copy of Triage
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? pin = null,Object? urgent = null,Object? boost = null,Object? snoozeUntil = freezed,Object? note = freezed,Object? done = null,Object? doneAt = freezed,Object? startedAt = freezed,Object? doneReason = freezed,Object? keepOpen = null,Object? session = freezed,Object? silent = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? pin = null,Object? urgent = null,Object? boost = null,Object? snoozeUntil = freezed,Object? note = freezed,Object? done = null,Object? doneAt = freezed,Object? startedAt = freezed,Object? doneReason = freezed,Object? keepOpen = null,Object? wontDo = null,Object? session = freezed,Object? silent = null,}) {
   return _then(_Triage(
 pin: null == pin ? _self.pin : pin // ignore: cast_nullable_to_non_nullable
 as bool,urgent: null == urgent ? _self.urgent : urgent // ignore: cast_nullable_to_non_nullable
@@ -626,6 +630,7 @@ as bool,doneAt: freezed == doneAt ? _self.doneAt : doneAt // ignore: cast_nullab
 as DateTime?,startedAt: freezed == startedAt ? _self.startedAt : startedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,doneReason: freezed == doneReason ? _self.doneReason : doneReason // ignore: cast_nullable_to_non_nullable
 as String?,keepOpen: null == keepOpen ? _self.keepOpen : keepOpen // ignore: cast_nullable_to_non_nullable
+as bool,wontDo: null == wontDo ? _self.wontDo : wontDo // ignore: cast_nullable_to_non_nullable
 as bool,session: freezed == session ? _self.session : session // ignore: cast_nullable_to_non_nullable
 as String?,silent: null == silent ? _self.silent : silent // ignore: cast_nullable_to_non_nullable
 as bool,

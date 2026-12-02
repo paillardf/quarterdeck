@@ -170,6 +170,9 @@ enum FlowDrop {
 
   /// Mark it done.
   done,
+
+  /// Close it as noise: like done, but not in your activity.
+  wontDo,
 }
 
 /// True when dropping [i] on column [to] does something.
@@ -177,6 +180,7 @@ bool canDrop(BoardItem i, FlowDrop to) => switch (to) {
   FlowDrop.next => i.slot == Slot.done || (i.triage.startedAt != null && i.slot == Slot.action),
   FlowDrop.doing => i.slot == Slot.action && i.triage.startedAt == null,
   FlowDrop.done => i.slot != Slot.done && canMarkDone(i.card),
+  FlowDrop.wontDo => i.slot != Slot.done,
 };
 
 /// True when [a] and [b] are already linked.
@@ -242,7 +246,8 @@ FlowLists flowOf(List<BoardItem> items, DateTime now) {
     ],
     done: [
       for (final i in items)
-        if (i.slot == Slot.done && today(i.triage.doneAt)) i,
+        // Won't Do is noise closed, not work done: only the Done view keeps it.
+        if (i.slot == Slot.done && !i.triage.wontDo && today(i.triage.doneAt)) i,
     ]..sort((a, b) => b.triage.doneAt!.compareTo(a.triage.doneAt!)),
     snoozed: items.where((i) => i.slot == Slot.snoozed).length,
   );

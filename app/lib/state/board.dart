@@ -605,7 +605,8 @@ class Board extends _$Board implements DeckBackend {
 
   Future<void> setTriage(String key, Triage? t) async {
     if ((t?.done ?? false) && !(_s.triage[key]?.done ?? false)) {
-      unawaited(_logDone([key]));
+      // Won't Do closes noise: it stays out of the activity.
+      if (!t!.wontDo) unawaited(_logDone([key]));
       // Done ends Doing, and Flow lists it under Done today.
       t = t!.copyWith(doneAt: t.doneAt ?? DateTime.now(), startedAt: null);
     }

@@ -67,7 +67,7 @@ final class WorktreeTasksProvider extends $NotifierProvider<WorktreeTasks, void>
   }
 }
 
-String _$worktreeTasksHash() => r'e41cbedc90cd414cb1ea11b8583fbe7747e36f5a';
+String _$worktreeTasksHash() => r'1a23914707a298b54a1f85c7abc6a19daef9b7f1';
 
 abstract class _$WorktreeTasks extends $Notifier<void> {
   void build();

@@ -112,7 +112,10 @@ List<Override> overrides(DeckConfig cfg, BoardState board, {EventRecord? ringing
   ),
   projectOverviewStateProvider.overrideWith2((_) => FakeOverview()),
   projectNewCountProvider.overrideWith((ref, id) async => id == 'vpn-ios' ? 2 : 0),
-  projectTalksProvider.overrideWith((ref, id) async => id == 'vpn-ios' ? [(id: 'talk-1', at: _now.subtract(const Duration(hours: 1)))] : []),
+  projectTalksProvider.overrideWith(
+    (ref, id) async =>
+        id == 'vpn-ios' ? [(id: 'talk-1', at: _now.subtract(const Duration(hours: 1))), (id: 'talk-2', at: _now.subtract(const Duration(days: 1)))] : [],
+  ),
   projectReviewsProvider.overrideWith((ref, id) async => [sampleReview()]),
   // A local branch with no merge request: the review shows Push, not Publish.
   reviewProvider.overrideWith(
@@ -124,7 +127,15 @@ List<Override> overrides(DeckConfig cfg, BoardState board, {EventRecord? ringing
   reviewStatusProvider.overrideWith((ref, key) async => sampleMrStatus),
   // Every card with a session shows Claude waiting, with no transcript to read.
   sessionProgressProvider.overrideWith(
-    (ref, id) => Stream.value(SessionProgress(status: SessionStatus.waiting, last: 'Two threads answered. Push the fix?', at: clock.now())),
+    (ref, id) => Stream.value(
+      SessionProgress(
+        status: SessionStatus.waiting,
+        // The talks show the title Claude gave them.
+        title: const {'talk-1': 'Paywall copy for the trial', 'talk-2': 'Why the tunnel drops on hotel Wi-Fi'}[id],
+        last: 'Two threads answered. Push the fix?',
+        at: clock.now(),
+      ),
+    ),
   ),
 ];
 

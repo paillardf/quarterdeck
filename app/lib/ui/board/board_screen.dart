@@ -33,7 +33,6 @@ import '../review/review_screen.dart';
 import '../common.dart';
 import '../parts.dart';
 import '../theme.dart';
-import '../worktrees.dart';
 import 'board_model.dart';
 import 'card_tile.dart';
 import 'filter_field.dart';
@@ -1058,7 +1057,7 @@ class _Sidebar extends ConsumerWidget {
                     row(BoardView.focus, 'Focus', Icons.center_focus_strong_outlined, 'indigo', null),
                     row(BoardView.needs, 'By Type', Icons.view_column_outlined, 'purple', null, on: byTypeViews.contains(view)),
                     row(BoardView.activity, 'Activity', Icons.history_rounded, 'teal', null),
-                    if (cfg.projects.isNotEmpty) ...[ProjectList(cfg: cfg), const WorktreeList()],
+                    if (cfg.projects.isNotEmpty) ProjectList(cfg: cfg),
                   ],
                 ),
               ),

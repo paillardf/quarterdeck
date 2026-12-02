@@ -289,8 +289,8 @@ class Terminals extends _$Terminals {
   /// The panel over the whole window, or back to its size.
   void setFull(bool full) => _set(full: full);
 
-  /// Dragging the edge leaves full size.
-  void resize(double? share) => _set(dragged: share, clearDrag: share == null, full: false);
+  /// Dragging the edge leaves full size; the end of a drag (null) keeps it.
+  void resize(double? share) => _set(dragged: share, clearDrag: share == null, full: share == null ? null : false);
 
   File get _saved => File(p.join(ref.read(homeProvider).cache.path, 'terminals.json'));
 

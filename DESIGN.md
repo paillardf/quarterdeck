@@ -416,9 +416,14 @@ filtered by projects is those projects, the plain board and Settings are all
 of them. Each tab now records its project (`TermInfo.project`); older saved
 tabs fall back to the project their page names, and tabs of no project (a
 fetch run, a card with no project) count as `other`, like the board filter.
-Entering a project brings its tab forward. At full size the sidebar is
-hidden, so a rail of the projects that have tabs stands in: a click goes to
-that project, ⌘-click adds it to the board filter, All turns Symbiosis off.
+Entering a project brings its tab forward. A rail of the projects that have
+tabs runs along the panel's outer edge whenever it shows (a column on the
+right when docked right, a row under it at the bottom), so it stands in for
+the sidebar at full size: a click goes to that project, ⌘-click adds it to
+the board filter, All turns Symbiosis off. The panel's edge drags between
+200 px and 240 px short of the far side; past the far end it snaps to full
+size, like the arrow, past the near end it fades and hides on release.
+Neither changes its saved size.
 Groups (Work, Personal...) live in `deck.json` (`groups`): headers in the
 board's Projects, projects dragged between them or moved with a right click.
 A click on a group filters the board to all of its projects, which is how
@@ -433,8 +438,8 @@ map, MRs, board) and calls them when a question needs them, so full context
 costs nothing up front. It replaced a one shot Ask box, because architecture
 and feature questions need a conversation and the code.
 
-**Tasks in worktrees, without a ticket (2026-11-13).** "New Task…" (board
-sidebar, or a project's) asks a branch name, makes a worktree from origin's
+**Tasks in worktrees, without a ticket (2026-11-13).** "New Task…" asks a
+branch name, makes a worktree from origin's
 default branch under `<project>/.claude/worktrees/`, where `claude -w` puts
 ticket worktrees, and starts Claude there. It never opens the IDE. Deck makes
 the worktree itself rather than `claude -w`, so it exists when the list
@@ -443,6 +448,15 @@ file. The Worktrees list comes from `git worktree list` (Deck's review
 worktrees left out), nothing is stored; a row goes back to its running tab or
 runs `claude --continue` there, since Claude keeps sessions per folder.
 Remove keeps the branch.
+
+**Start on the left, run in the terminal (2026-12-01).** The sidebars list
+what can be picked up or started; what runs is managed in the terminal's
+tabs. On the board each project's worktrees sit indented under it (a right
+click on a project offers New task). A project's page opens on Sessions: its
+worktrees, then its last talks under the title Claude gave them, and + for a
+talk on the main checkout or a task in a new worktree. The terminal's + offers
+the same new task. This replaced the board's flat Worktrees list and the
+Talk about button with its Resume lines.
 
 **Fix commits and Accepts take turns on the branch (2026-11-16).** Every
 branch write of a review (Accept's pick, mark_fixed taking a commit off,

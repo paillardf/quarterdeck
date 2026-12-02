@@ -23,6 +23,7 @@ import '../project/project_logo.dart';
 import '../project/project_screen.dart' show goProject;
 import '../common.dart';
 import '../theme.dart';
+import '../worktrees.dart' show newTask;
 
 /// Puts [child] next to the terminal panel when the panel is shown. Hidden,
 /// a pill on the window edge brings it back, on every screen. ⌘J (Ctrl+J
@@ -39,6 +40,19 @@ class TerminalDock extends ConsumerStatefulWidget {
 }
 
 class _TerminalDockState extends ConsumerState<TerminalDock> {
+  /// Size the dragged edge asks for, in pixels, while it is dragged.
+  double? _raw;
+
+  /// The edge is dragged far enough that the panel hides on release.
+  var _closing = false;
+
+  /// The smallest panel: dragged smaller, it fades and hides on release.
+  static const _hideBelow = 200.0;
+
+  /// Dragged to within this of the far side, the panel goes full size. It is
+  /// also the least the content keeps beside the panel.
+  static const _fullWithin = 240.0;
+
   @override
   void initState() {
     super.initState();
@@ -86,25 +100,50 @@ class _TerminalDockState extends ConsumerState<TerminalDock> {
     return LayoutBuilder(
       builder: (context, box) {
         final total = right ? box.maxWidth : box.maxHeight;
-        final max = total - 200;
+        final max = total - _fullWithin;
         final share = terms.dragged ?? (right ? cfg.actions.terminalRight : cfg.actions.terminalBottom);
-        final size = terms.full ? total - _edge : (share * total).clamp(120.0, max < 120 ? 120.0 : max);
+        final size = terms.full ? total - _edge : (share * total).clamp(_hideBelow, max < _hideBelow ? _hideBelow : max);
+        // Dragged near the far side the panel snaps to full size, like the
+        // arrow; dragged near its own edge it fades and hides on release.
+        // [_raw] is where the pointer would put it, past the limits too.
+        void drag(double delta) {
+          final raw = _raw = (_raw ?? size) - delta;
+          final closing = raw < _hideBelow;
+          if (closing != _closing) setState(() => _closing = closing);
+          if (raw > total - _fullWithin) {
+            if (!terms.full) notifier.setFull(true);
+          } else {
+            notifier.resize(raw.clamp(_hideBelow, max < _hideBelow ? _hideBelow : max) / total);
+          }
+        }
+
+        Future<void> release() async {
+          _raw = null;
+          if (_closing) {
+            setState(() => _closing = false);
+            notifier.resize(null);
+            return notifier.toggle();
+          }
+          // Full size keeps the saved size to come back to.
+          if (terms.full) return notifier.resize(null);
+          final s = size / total;
+          await ref
+              .read(settingsProvider.notifier)
+              .change(
+                (c) => c.copyWith(
+                  actions: right ? c.actions.copyWith(terminalRight: s) : c.actions.copyWith(terminalBottom: s),
+                ),
+              );
+          notifier.resize(null);
+        }
+
         final edge = MouseRegion(
           cursor: right ? SystemMouseCursors.resizeColumn : SystemMouseCursors.resizeRow,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onPanUpdate: (d) => notifier.resize((size - (right ? d.delta.dx : d.delta.dy)) / total),
-            onPanEnd: (_) async {
-              final s = size / total;
-              await ref
-                  .read(settingsProvider.notifier)
-                  .change(
-                    (c) => c.copyWith(
-                      actions: right ? c.actions.copyWith(terminalRight: s) : c.actions.copyWith(terminalBottom: s),
-                    ),
-                  );
-              notifier.resize(null);
-            },
+            onPanUpdate: (d) => drag(right ? d.delta.dx : d.delta.dy),
+            onPanEnd: (_) => release(),
+            onPanCancel: () => _raw = null,
             child: SizedBox(
               width: right ? _edge : null,
               height: right ? null : _edge,
@@ -115,7 +154,10 @@ class _TerminalDockState extends ConsumerState<TerminalDock> {
         final panel = SizedBox(
           width: right ? size : null,
           height: right ? null : size,
-          child: _Panel(right: right, cfg: cfg, project: widget.project),
+          child: Opacity(
+            opacity: _closing ? .4 : 1,
+            child: _Panel(right: right, cfg: cfg, project: widget.project),
+          ),
         );
         // The content stays first in the same Flex whether the panel shows,
         // hides or goes full size, so it keeps its state.
@@ -319,6 +361,15 @@ class _Panel extends ConsumerWidget {
     String? titleOf(TermTab t) => t.sessionId == null ? null : ref.watch(sessionProgressProvider(t.sessionId!)).value?.title;
     final shortcut = Platform.isMacOS ? '⌘⇧T' : 'Ctrl+Shift+T';
     final data = [for (final t in tabs) (id: t.id, info: t.info, session: titleOf(t), dir: t.dir, exited: t.exited, waiting: t.waiting, working: t.working)];
+    final dockMenu = PopupMenuButton<String>(
+      tooltip: 'Move to',
+      icon: const Icon(Icons.more_vert_rounded, size: 18),
+      onSelected: move,
+      itemBuilder: (_) => [
+        CheckedPopupMenuItem(value: 'bottom', checked: !right, child: const Text('Dock at the bottom')),
+        CheckedPopupMenuItem(value: 'right', checked: right, child: const Text('Dock on the right')),
+      ],
+    );
     final column = Column(
       children: [
         TerminalTabStrip(
@@ -356,15 +407,8 @@ class _Panel extends ConsumerWidget {
                     ),
                 ],
               ),
-            PopupMenuButton<String>(
-              tooltip: 'Move to',
-              icon: const Icon(Icons.more_vert_rounded, size: 18),
-              onSelected: move,
-              itemBuilder: (_) => [
-                CheckedPopupMenuItem(value: 'bottom', checked: !right, child: const Text('Dock at the bottom')),
-                CheckedPopupMenuItem(value: 'right', checked: right, child: const Text('Dock on the right')),
-              ],
-            ),
+            // With tabs the menu sits at the end of the rail instead.
+            if (tabs.isEmpty) dockMenu,
           ],
         ),
         Expanded(
@@ -382,9 +426,9 @@ class _Panel extends ConsumerWidget {
         ),
       ],
     );
-    if (!terms.full || tabs.isEmpty) return Material(child: column);
-    // Full size hides the sidebar: a column of the projects that have tabs
-    // stands in for it, to pick whose tabs show in full.
+    if (tabs.isEmpty) return Material(child: column);
+    // The projects that have tabs, on the outer edge, to pick whose tabs show
+    // in full. At full size it stands in for the hidden sidebar.
     final cfgProjects = {for (final p in cfg.projects) p.id: p};
     final keys = {for (final t in tabs) projectOf(t)};
     final home = ref.watch(homeProvider);
@@ -405,35 +449,33 @@ class _Panel extends ConsumerWidget {
       }
     }
 
+    final rail = ProjectRail(
+      projects: [
+        for (final p in cfg.projects)
+          if (keys.contains(p.id))
+            (key: p.id, name: p.name, logo: logoFile(home, p), platforms: p.platforms, waiting: tabs.where((t) => t.waiting && projectOf(t) == p.id).length),
+        if (keys.any((k) => !cfgProjects.containsKey(k)))
+          (
+            key: otherProject,
+            name: 'No project',
+            logo: null,
+            platforms: const <String>[],
+            waiting: tabs.where((t) => t.waiting && !cfgProjects.containsKey(projectOf(t))).length,
+          ),
+      ],
+      selected: ctx,
+      onAll: () => symbiosis.set(false),
+      onPick: pick,
+      axis: right ? Axis.vertical : Axis.horizontal,
+      end: dockMenu,
+    );
     return Material(
-      child: Row(
+      child: Flex(
+        direction: right ? Axis.horizontal : Axis.vertical,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ProjectRail(
-            projects: [
-              for (final p in cfg.projects)
-                if (keys.contains(p.id))
-                  (
-                    key: p.id,
-                    name: p.name,
-                    logo: logoFile(home, p),
-                    platforms: p.platforms,
-                    waiting: tabs.where((t) => t.waiting && projectOf(t) == p.id).length,
-                  ),
-              if (keys.any((k) => !cfgProjects.containsKey(k)))
-                (
-                  key: otherProject,
-                  name: 'No project',
-                  logo: null,
-                  platforms: const <String>[],
-                  waiting: tabs.where((t) => t.waiting && !cfgProjects.containsKey(projectOf(t))).length,
-                ),
-            ],
-            selected: ctx,
-            onAll: () => symbiosis.set(false),
-            onPick: pick,
-          ),
           Expanded(child: column),
+          rail,
         ],
       ),
     );
@@ -443,11 +485,20 @@ class _Panel extends ConsumerWidget {
 /// One project in the [ProjectRail].
 typedef RailProject = ({String key, String name, String? logo, List<String> platforms, int waiting});
 
-/// The icon column on the left of the full size terminal: All, then the
-/// logos of the projects that have tabs. A click shows that project's tabs in
+/// The projects that have tabs, on the terminal panel's outer edge: a column
+/// on the right when it docks on the right, a row under it when it docks at
+/// the bottom. All, then their logos. A click shows that project's tabs in
 /// full (it turns Symbiosis on), ⌘-click adds one. Always dark, like the tabs.
 class ProjectRail extends StatelessWidget {
-  const ProjectRail({super.key, required this.projects, required this.selected, required this.onAll, required this.onPick});
+  const ProjectRail({
+    super.key,
+    required this.projects,
+    required this.selected,
+    required this.onAll,
+    required this.onPick,
+    this.axis = Axis.vertical,
+    this.end,
+  });
   final List<RailProject> projects;
 
   /// The projects whose tabs show in full. Null: all of them.
@@ -455,17 +506,26 @@ class ProjectRail extends StatelessWidget {
   final VoidCallback onAll;
   final void Function(String key) onPick;
 
+  /// Vertical: a column. Horizontal: a row.
+  final Axis axis;
+
+  /// At the far end: the bottom of the column, the right of the row.
+  final Widget? end;
+
+  /// Width of the column, height of the row.
+  static const thickness = 50.0;
+
   @override
   Widget build(BuildContext context) => Theme(
     data: deckTheme(Brightness.dark),
     child: Builder(
       builder: (context) {
-        final c = context.c;
+        final c = context.c, vertical = axis == Axis.vertical;
         Widget item({required String tip, required bool on, required Widget icon, required VoidCallback onTap, int waiting = 0}) => Tooltip(
           message: tip,
           waitDuration: const Duration(milliseconds: 500),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
+            padding: vertical ? const EdgeInsets.symmetric(vertical: 3) : const EdgeInsets.symmetric(horizontal: 3),
             child: Material(
               color: on ? terminalBackground : Colors.transparent,
               shape: RoundedRectangleBorder(
@@ -492,36 +552,47 @@ class ProjectRail extends StatelessWidget {
         return ColoredBox(
           color: _stripBackground,
           child: SizedBox(
-            width: 50,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Column(
-                children: [
-                  item(
-                    tip: 'All tabs in full',
-                    on: selected == null,
-                    icon: Icon(Icons.apps_rounded, size: 20, color: selected == null ? c.label : c.label2),
-                    onTap: onAll,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                    child: Divider(height: 1, color: c.sep),
-                  ),
-                  for (final p in projects)
-                    item(
-                      tip: '${p.name}\n${Platform.isMacOS ? '⌘' : 'Ctrl'}-click to add it',
-                      on: selected?.contains(p.key) ?? false,
-                      waiting: p.waiting,
-                      onTap: () => onPick(p.key),
-                      icon: ProjectLogo(
-                        file: p.logo,
-                        platforms: p.platforms,
-                        size: 24,
-                        fallback: Icon(p.key == otherProject ? Icons.terminal_rounded : Icons.folder_outlined, size: 20, color: c.label2),
-                      ),
+            width: vertical ? thickness : null,
+            height: vertical ? null : thickness,
+            child: Flex(
+              direction: axis,
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: axis,
+                    padding: vertical ? const EdgeInsets.symmetric(vertical: 6) : const EdgeInsets.symmetric(horizontal: 6),
+                    child: Flex(
+                      direction: axis,
+                      children: [
+                        item(
+                          tip: 'All tabs in full',
+                          on: selected == null,
+                          icon: Icon(Icons.apps_rounded, size: 20, color: selected == null ? c.label : c.label2),
+                          onTap: onAll,
+                        ),
+                        Padding(
+                          padding: vertical ? const EdgeInsets.symmetric(horizontal: 12, vertical: 4) : const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+                          child: vertical ? Divider(height: 1, color: c.sep) : VerticalDivider(width: 1, color: c.sep),
+                        ),
+                        for (final p in projects)
+                          item(
+                            tip: '${p.name}\n${Platform.isMacOS ? '⌘' : 'Ctrl'}-click to add it',
+                            on: selected?.contains(p.key) ?? false,
+                            waiting: p.waiting,
+                            onTap: () => onPick(p.key),
+                            icon: ProjectLogo(
+                              file: p.logo,
+                              platforms: p.platforms,
+                              size: 24,
+                              fallback: Icon(p.key == otherProject ? Icons.terminal_rounded : Icons.folder_outlined, size: 20, color: c.label2),
+                            ),
+                          ),
+                      ],
                     ),
-                ],
-              ),
+                  ),
+                ),
+                ?end,
+              ],
             ),
           ),
         );
@@ -554,6 +625,9 @@ class _NewSession extends ConsumerWidget {
   /// Menu value of the Deck folder. A null value would read as cancelled.
   static const _deck = '';
 
+  /// Menu value of a new task in a worktree.
+  static const _task = '\u0000task';
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final home = ref.watch(homeProvider);
@@ -567,6 +641,7 @@ class _NewSession extends ConsumerWidget {
       if (id == null) return;
       try {
         if (id == _deck) return await talker.openDeck();
+        if (id == _task) return await newTask(context, ref, project: here);
         await talker.open(projects.firstWhere((p) => p.id == id));
       } catch (e) {
         if (context.mounted) {
@@ -594,7 +669,13 @@ class _NewSession extends ConsumerWidget {
             value: _deck,
             child: Row(children: [Icon(Icons.folder_outlined, size: 18), SizedBox(width: 10), Text('Quarterdeck')]),
           ),
-          if (projects.isNotEmpty) const PopupMenuDivider(),
+          if (projects.isNotEmpty) ...[
+            const PopupMenuItem(
+              value: _task,
+              child: Row(children: [Icon(Icons.call_split_rounded, size: 18), SizedBox(width: 10), Text('New task in a worktree…')]),
+            ),
+            const PopupMenuDivider(),
+          ],
           for (final p in projects)
             PopupMenuItem(
               value: p.id,

@@ -2,7 +2,6 @@
 // checked against their guidelines, its feature map (every feature drawn as a class graph,
 // sequences and state machines, plus the data types that cross a boundary)
 // and its open merge requests. Opened from the board's sidebar.
-import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,12 +12,7 @@ import '../../state/project_info.dart';
 import '../../state/project_map.dart';
 import '../../state/project_mrs.dart';
 import '../../state/project_overview.dart';
-import '../../state/project_talks.dart';
-import '../../state/terminals.dart';
 import '../../state/settings.dart';
-import '../../core/classify/time.dart';
-import '../../core/meetings.dart' show clockTime;
-import '../common.dart';
 import '../app_nav.dart';
 import '../parts.dart';
 import '../theme.dart';
@@ -227,8 +221,7 @@ class _Sidebar extends ConsumerWidget {
                       padding: const EdgeInsets.fromLTRB(38, 0, 8, 4),
                       child: Text(project.repo!.split(':').last, style: context.t.bodySmall, overflow: TextOverflow.ellipsis),
                     ),
-                  _Talks(project: project),
-                  if (project.dir != null) WorktreeList(project: project),
+                  if (project.dir != null) ProjectSessions(project: project),
                   const SizedBox(height: 8),
                   row(
                     const OverviewPlace(),
@@ -333,65 +326,3 @@ class _Switcher extends ConsumerWidget {
 
 /// `Talk about <project>` and the talks so far: Show the running ones, Resume
 /// the others.
-class _Talks extends ConsumerWidget {
-  const _Talks({required this.project});
-
-  final ProjectConfig project;
-
-  Future<void> _open(BuildContext context, WidgetRef ref, {String? resume}) async {
-    try {
-      await ref.read(projectTalkerProvider.notifier).open(project, resume: resume);
-    } catch (e) {
-      if (context.mounted) {
-        showToast(context, 'Could not start the talk: $e');
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.c;
-    final talks = ref.watch(projectTalksProvider(project.id)).value ?? const [];
-    final terms = ref.watch(terminalsProvider);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          FilledButton.tonalIcon(
-            onPressed: project.dir == null ? null : () => _open(context, ref),
-            icon: const Icon(Icons.forum_outlined, size: 16),
-            label: Text('Talk about ${project.name}', overflow: TextOverflow.ellipsis),
-          ),
-          for (final t in talks.take(4))
-            Builder(
-              builder: (context) {
-                final tab = terms.running(talkKey(project.id, t.id));
-                return Padding(
-                  padding: const EdgeInsets.only(left: 6, top: 2),
-                  child: Row(
-                    children: [
-                      CircleAvatar(radius: 3.5, backgroundColor: tab == null ? c.label3 : (tab.waiting ? c.orange : c.green)),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '${ago(t.at, clock.now())} ${clockTime(t.at)}',
-                          overflow: TextOverflow.ellipsis,
-                          style: context.t.bodySmall?.copyWith(color: c.label),
-                        ),
-                      ),
-                      TextButton(
-                        style: TextButton.styleFrom(visualDensity: VisualDensity.compact, textStyle: context.t.labelMedium),
-                        onPressed: tab != null ? () => ref.read(terminalsProvider.notifier).focus(tab) : () => _open(context, ref, resume: t.id),
-                        child: Text(tab != null ? 'Show' : 'Resume'),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-        ],
-      ),
-    );
-  }
-}

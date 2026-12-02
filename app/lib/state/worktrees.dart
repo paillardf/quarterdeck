@@ -12,6 +12,7 @@ import '../claude/worker.dart' show newSessionId;
 import '../core/models/config.dart';
 import '../data/deck_home.dart';
 import '../data/review_git.dart';
+import '../sources/claude_sessions.dart' show hasSessionIn;
 import 'project_info.dart' show logoFile;
 import 'settings.dart';
 import 'terminals.dart';
@@ -101,13 +102,17 @@ class WorktreeTasks extends _$WorktreeTasks {
         .open(_info(project, branch, path), ['claude', '--session-id', id].map(_q).join(' '), path, restore: 'claude --resume $id');
   }
 
-  /// Back to [w]: its running tab, else its last Claude session.
+  /// Back to [w]: its running tab, else its last Claude session, else a new
+  /// one (a worktree made outside Deck may have none: `--continue` fails).
   Future<void> resume(Worktree w) async {
     final terms = ref.read(terminalsProvider.notifier);
     if (worktreeTab(ref.read(terminalsProvider), w) case final tab?) return terms.focus(tab);
     final cfg = await ref.read(settingsProvider.future);
     final project = cfg.projects.firstWhere((x) => x.id == w.project);
-    await terms.open(_info(project, worktreeName(w), w.path), 'claude --continue', w.path, restore: 'claude --continue');
+    final info = _info(project, worktreeName(w), w.path);
+    if (await hasSessionIn(w.path)) return terms.open(info, 'claude --continue', w.path, restore: 'claude --continue');
+    final id = newSessionId();
+    await terms.open(info, ['claude', '--session-id', id].map(_q).join(' '), w.path, restore: 'claude --resume $id');
   }
 
   /// Removes [w]'s folder. The branch stays, with its commits. Git refuses

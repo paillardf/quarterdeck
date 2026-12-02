@@ -1,19 +1,22 @@
-// The worktrees in a sidebar: every project's on the board, one project's on
-// its page. A row gets you back to its Claude session; New Task starts one in
-// a fresh worktree, without opening the IDE.
+// What a project offers to pick up or start, in the sidebars: its worktrees
+// under it on the board; its worktrees and talks on its page, with + for a
+// new talk or task. A row gets you back to its Claude session; a new task
+// starts in a fresh worktree, without opening the IDE.
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../actions/launcher.dart';
 import '../core/models/config.dart';
 import '../data/deck_home.dart';
-import '../state/project_info.dart' show logoFile;
+import '../core/classify/time.dart' show ago;
+import '../state/project_talks.dart';
+import '../state/sessions.dart';
 import '../state/settings.dart';
 import '../state/terminals.dart';
 import '../state/worktrees.dart';
 import 'common.dart';
 import 'parts.dart';
-import 'project/project_logo.dart';
 import 'theme.dart';
 
 /// Asks for a task name (and the project, when [project] is null), then
@@ -110,70 +113,181 @@ class _NewTaskDialogState extends State<_NewTaskDialog> {
   }
 }
 
-/// The worktrees as sidebar rows, under a Worktrees section: every project's,
-/// with their logos, or only [project]'s. Ends with New Task.
-class WorktreeList extends ConsumerWidget {
-  const WorktreeList({super.key, this.project});
+/// One worktree as a sidebar row: its branch, ✎ when edits are not
+/// committed, a dot while its session runs (orange when it waits for you).
+/// A click goes back to its session.
+class WorktreeRow extends ConsumerWidget {
+  const WorktreeRow({super.key, required this.worktree, required this.project, this.indent = 0});
 
+  final Worktree worktree;
   final ProjectConfig? project;
+  final double indent;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.c, w = worktree;
+    final tab = worktreeTab(ref.watch(terminalsProvider), w);
+    return Tooltip(
+      message: [tildeHome(w.path), if (w.uncommitted > 0) '${w.uncommitted} files not committed'].join('\n'),
+      waitDuration: const Duration(milliseconds: 600),
+      child: OnHover(
+        builder: (on) => SidebarRow(
+          label: worktreeName(w),
+          indent: indent,
+          selected: false,
+          leading: Icon(Icons.call_split_rounded, size: 16, color: c.label2),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (w.uncommitted > 0) Icon(Icons.edit_outlined, size: 12, color: c.orange),
+              if (tab != null) ...[const SizedBox(width: 6), _Dot(waiting: tab.waiting)],
+              Visibility.maintain(
+                visible: on,
+                child: _Menu(worktree: w, project: project, running: tab != null),
+              ),
+            ],
+          ),
+          onTap: () => _resume(context, ref, w),
+        ),
+      ),
+    );
+  }
+}
+
+/// The worktrees of [project], indented under its row in the board's
+/// Projects.
+class ProjectWorktrees extends ConsumerWidget {
+  const ProjectWorktrees({super.key, required this.project});
+
+  final ProjectConfig project;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final list = [
+      for (final w in ref.watch(worktreesProvider).value ?? const <Worktree>[])
+        if (w.project == project.id) w,
+    ];
+    if (list.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [for (final w in list) WorktreeRow(worktree: w, project: project, indent: 18)],
+    );
+  }
+}
+
+/// What a project's page offers to pick up or start: its worktrees, its
+/// talks (the title Claude gave them, how long ago), and + for a new talk
+/// on the main checkout or a new task in a worktree. What runs lives in the
+/// terminal's tabs; a row here goes back to it.
+class ProjectSessions extends ConsumerWidget {
+  const ProjectSessions({super.key, required this.project});
+
+  final ProjectConfig project;
+
+  /// Talks listed, the most recent first.
+  static const _talks = 5;
+
+  Future<void> _talk(BuildContext context, WidgetRef ref, {String? resume}) async {
+    try {
+      await ref.read(projectTalkerProvider.notifier).open(project, resume: resume);
+    } catch (e) {
+      if (context.mounted) showToast(context, 'Could not start the talk: $e');
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.c;
-    final home = ref.watch(homeProvider);
-    final cfg = ref.watch(settingsProvider).value;
     final terms = ref.watch(terminalsProvider);
-    final all = ref.watch(worktreesProvider).value ?? const <Worktree>[];
-    final list = [
-      for (final w in all)
-        if (project == null || w.project == project!.id) w,
+    final trees = [
+      for (final w in ref.watch(worktreesProvider).value ?? const <Worktree>[])
+        if (w.project == project.id) w,
     ];
-    ProjectConfig? of(Worktree w) => cfg?.projects.where((p) => p.id == w.project).firstOrNull;
+    final talks = ref.watch(projectTalksProvider(project.id)).value ?? const [];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SidebarSection('Worktrees'),
-        for (final w in list)
+        Row(
+          children: [
+            const Expanded(child: SidebarSection('Sessions')),
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: PopupMenuButton<bool>(
+                tooltip: 'New session',
+                iconSize: 18,
+                padding: EdgeInsets.zero,
+                icon: Icon(Icons.add_rounded, color: c.blue),
+                onSelected: (task) => task ? newTask(context, ref, project: project) : _talk(context, ref),
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: false, child: _MenuLine(Icons.forum_outlined, 'Talk about ${project.name}', 'On the main checkout')),
+                  const PopupMenuItem(value: true, child: _MenuLine(Icons.call_split_rounded, 'New task…', 'A new branch in its own worktree')),
+                ],
+              ),
+            ),
+          ],
+        ),
+        for (final w in trees) WorktreeRow(worktree: w, project: project),
+        for (final t in talks.take(_talks))
           Builder(
             builder: (context) {
-              final tab = worktreeTab(terms, w);
-              final pr = of(w);
-              return Tooltip(
-                message: [tildeHome(w.path), if (w.uncommitted > 0) '${w.uncommitted} files not committed'].join('\n'),
-                waitDuration: const Duration(milliseconds: 600),
-                child: SidebarRow(
-                  label: worktreeName(w),
-                  selected: false,
-                  leading: project != null || pr == null
-                      ? Icon(Icons.call_split_rounded, size: 16, color: c.label2)
-                      : ProjectLogo(
-                          file: logoFile(home, pr),
-                          platforms: pr.platforms,
-                          fallback: Icon(Icons.folder_outlined, size: 18, color: c.label2),
-                        ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (w.uncommitted > 0) Icon(Icons.edit_outlined, size: 12, color: c.orange),
-                      if (tab != null) ...[const SizedBox(width: 6), CircleAvatar(radius: 3.5, backgroundColor: tab.waiting ? c.orange : c.green)],
-                      _Menu(worktree: w, project: pr, running: tab != null),
-                    ],
-                  ),
-                  onTap: () => _resume(context, ref, w),
+              final tab = terms.running(talkKey(project.id, t.id));
+              final title = ref.watch(sessionProgressProvider(t.id)).value?.title;
+              return SidebarRow(
+                label: title ?? 'Talk',
+                selected: false,
+                dim: tab == null,
+                leading: Icon(Icons.forum_outlined, size: 16, color: c.label2),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(ago(t.at, clock.now()), style: context.t.bodySmall),
+                    if (tab != null) ...[const SizedBox(width: 6), _Dot(waiting: tab.waiting)],
+                  ],
                 ),
+                onTap: tab != null ? () => ref.read(terminalsProvider.notifier).focus(tab) : () => _talk(context, ref, resume: t.id),
               );
             },
           ),
-        SidebarRow(
-          label: 'New Task…',
-          selected: false,
-          color: c.blue,
-          leading: Icon(Icons.add_rounded, size: 16, color: c.blue),
-          onTap: () => newTask(context, ref, project: project),
-        ),
+        if (trees.isEmpty && talks.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
+            child: Text('Nothing yet: start a talk or a task with +.', style: context.t.bodySmall),
+          ),
       ],
     );
   }
+}
+
+/// A menu entry with a line under its label.
+class _MenuLine extends StatelessWidget {
+  const _MenuLine(this.icon, this.label, this.detail);
+  final IconData icon;
+  final String label, detail;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Icon(icon, size: 18),
+      const SizedBox(width: 10),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label),
+          Text(detail, style: context.t.bodySmall),
+        ],
+      ),
+    ],
+  );
+}
+
+/// A running session: green, orange when it waits for you.
+class _Dot extends StatelessWidget {
+  const _Dot({required this.waiting});
+  final bool waiting;
+
+  @override
+  Widget build(BuildContext context) => CircleAvatar(radius: 3.5, backgroundColor: waiting ? context.c.orange : context.c.green);
 }
 
 Future<void> _resume(BuildContext context, WidgetRef ref, Worktree w) async {
@@ -197,8 +311,12 @@ class _Menu extends ConsumerWidget {
     return PopupMenuButton<String>(
       tooltip: 'More',
       iconSize: 16,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(),
+      style: IconButton.styleFrom(
+        padding: EdgeInsets.zero,
+        minimumSize: const Size(24, 24),
+        fixedSize: const Size(24, 24),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
       icon: Icon(Icons.more_horiz_rounded, color: context.c.label2),
       onSelected: (v) async {
         switch (v) {
@@ -207,6 +325,8 @@ class _Menu extends ConsumerWidget {
           case 'ide':
             final cfg = await ref.read(settingsProvider.future);
             await openInIde(project?.ide ?? cfg.actions.ide, w.path, '', null);
+          case 'folder':
+            await showFolder(w.path);
           case 'remove':
             final ok = await confirm(
               context,
@@ -226,6 +346,7 @@ class _Menu extends ConsumerWidget {
       itemBuilder: (_) => [
         PopupMenuItem(value: 'resume', child: Text(running ? 'Show Session' : 'Resume Claude')),
         const PopupMenuItem(value: 'ide', child: Text('Open in IDE')),
+        PopupMenuItem(value: 'folder', child: Text(showFolderLabel)),
         PopupMenuItem(value: 'remove', enabled: !running, child: const Text('Remove Worktree…')),
       ],
     );

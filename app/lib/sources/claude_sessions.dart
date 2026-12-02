@@ -118,6 +118,33 @@ SessionProgress? parseProgress(Iterable<String> lines, DateTime modified, DateTi
   return SessionProgress(status: status, title: title, last: last, cwd: cwd, at: modified);
 }
 
+/// The folder Claude Code keeps the sessions of [cwd] in, under its
+/// `projects`: the path with every character but letters and digits as `-`.
+String sessionFolderName(String cwd) => cwd.replaceAll(RegExp(r'[^A-Za-z0-9]'), '-');
+
+/// Whether Claude Code has an interactive session started in [cwd], so that
+/// `claude --continue` there has one to pick up. It skips the sessions of
+/// headless runs (`claude -p`, the SDK): a folder with only those says "No
+/// conversation found to continue".
+Future<bool> hasSessionIn(String cwd) async {
+  final d = Directory(p.join(await _claudeDir(), 'projects', sessionFolderName(cwd)));
+  if (!d.existsSync()) return false;
+  for (final f in d.listSync().whereType<File>()) {
+    if (!f.path.endsWith('.jsonl')) continue;
+    final raf = await f.open();
+    try {
+      if (interactiveTranscript(utf8.decode(await raf.read(65536), allowMalformed: true))) return true;
+    } finally {
+      await raf.close();
+    }
+  }
+  return false;
+}
+
+/// Whether a transcript, from its first lines [head], was typed in the
+/// terminal (`"entrypoint":"cli"`) rather than run headless (`sdk-cli`).
+bool interactiveTranscript(String head) => head.contains('"entrypoint":"cli"');
+
 /// The transcript of session [id] in Claude Code folder [claudeDir].
 File? transcriptOf(String id, String claudeDir) {
   final dir = Directory(p.join(claudeDir, 'projects'));

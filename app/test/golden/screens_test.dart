@@ -229,6 +229,35 @@ void main() {
       },
     ),
   );
+  // A project's ⋯: a new session or task, its folder, its group.
+  testWidgets(
+    'board, project menu',
+    (t) => shot(
+      t,
+      'board_project_menu',
+      go: (t) async {
+        final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: t.getCenter(find.text('VPN iOS').first));
+        await t.pump();
+        await t.tap(find.byTooltip('More').first);
+        await t.pump(const Duration(milliseconds: 400));
+        expect(find.text('New task in a worktree…'), findsOneWidget);
+      },
+    ),
+  );
+  // The pointer on a worktree: its ⋯ shows, the same size as a project's.
+  testWidgets(
+    'board, worktree hover',
+    (t) => shot(
+      t,
+      'board_worktree_hover',
+      go: (t) async {
+        final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: t.getCenter(find.textContaining('feat/onboard').first));
+        await t.pump(const Duration(milliseconds: 300));
+      },
+    ),
+  );
   testWidgets(
     'board, one project',
     (t) => shot(

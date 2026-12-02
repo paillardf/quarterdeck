@@ -78,4 +78,14 @@ void main() {
     File('${dir.path}/123.json').deleteSync();
     expect(sessionOpen('abc', dir: dir.path), isFalse);
   });
+
+  test('Claude keeps a folder\'s sessions under its path with - for every other character', () {
+    expect(sessionFolderName('/Users/sam/code/acme.app/.claude/worktrees/feat-stats'), '-Users-sam-code-acme-app--claude-worktrees-feat-stats');
+  });
+
+  test('only a session typed in the terminal can be continued there', () {
+    expect(interactiveTranscript('{"type":"user","entrypoint":"cli","cwd":"/tmp/a"}'), isTrue);
+    expect(interactiveTranscript('{"type":"user","entrypoint":"sdk-cli","cwd":"/tmp/a"}'), isFalse);
+    expect(interactiveTranscript('{"type":"summary"}'), isFalse);
+  });
 }

@@ -211,6 +211,19 @@ Future<void> resumeWorker(String id, DeckHome home, ActionsConfig a, Terminals t
   return openTerminal(line, p.join(home.cache.path, 'worker'), a, terms, info: info, restore: line);
 }
 
+/// What [showFolder] is called on this platform.
+final showFolderLabel = Platform.isMacOS ? 'Show in Finder' : 'Open Folder';
+
+/// Opens folder [dir] in the file manager: Finder, Explorer, or xdg-open.
+Future<void> showFolder(String dir) async {
+  final (cmd, args) = Platform.isMacOS
+      ? ('open', [expandHome(dir)])
+      : Platform.isWindows
+      ? ('explorer', [expandHome(dir)])
+      : ('xdg-open', [expandHome(dir)]);
+  await Process.start(cmd, args, mode: ProcessStartMode.detached);
+}
+
 /// Opens [path] of project folder [dir] in [ide], at [line] when the IDE
 /// takes one: JetBrains (`--line`) and VS Code (`-g`).
 Future<void> openInIde(String ide, String dir, String path, int? line) async {

@@ -194,7 +194,17 @@ class SidebarBack extends StatelessWidget {
 
 /// One row of a sidebar: icon, label, a count or state on the right.
 class SidebarRow extends StatelessWidget {
-  const SidebarRow({super.key, required this.label, required this.selected, required this.onTap, this.leading, this.trailing, this.dim = false, this.color});
+  const SidebarRow({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.leading,
+    this.trailing,
+    this.dim = false,
+    this.color,
+    this.indent = 0,
+  });
 
   final String label;
   final bool selected, dim;
@@ -203,6 +213,10 @@ class SidebarRow extends StatelessWidget {
   final Color? color;
   final VoidCallback onTap;
   final Widget? leading, trailing;
+
+  /// Extra space before the icon, for a row nested under another: the
+  /// highlight still spans the full width.
+  final double indent;
 
   @override
   Widget build(BuildContext context) {
@@ -213,7 +227,7 @@ class SidebarRow extends StatelessWidget {
       selected: selected,
       selectedTileColor: c.fill,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      contentPadding: EdgeInsets.only(left: leading == null ? 16 : 8, right: 8),
+      contentPadding: EdgeInsets.only(left: (leading == null ? 16 : 8) + indent, right: 8),
       minLeadingWidth: 0,
       horizontalTitleGap: 10,
       leading: leading,
@@ -255,4 +269,23 @@ class AccentIcon extends StatelessWidget {
     decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(circle ? size / 2 : size * .27)),
     child: Icon(icon, size: size * .6, color: context.c.onAccent),
   );
+}
+
+/// Builds [builder] with whether the pointer is over it: row menus (⋯) show
+/// only on the row under the pointer.
+class OnHover extends StatefulWidget {
+  const OnHover({super.key, required this.builder});
+
+  final Widget Function(bool hover) builder;
+
+  @override
+  State<OnHover> createState() => _OnHoverState();
+}
+
+class _OnHoverState extends State<OnHover> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) =>
+      MouseRegion(onEnter: (_) => setState(() => _hover = true), onExit: (_) => setState(() => _hover = false), child: widget.builder(_hover));
 }

@@ -32,10 +32,15 @@ void main() {
     await strip(t, Brightness.light, 'terminal_tabs_symbiosis_folded', compact: {1, 2, 3}, width: 300);
   });
 
-  // Full size: the rail of the projects that have tabs, VPN iOS picked.
+  // The rail of the projects that have tabs, VPN iOS picked: on the right
+  // edge when the panel docks on the right, under it at the bottom.
   testWidgets('terminal rail', (t) async {
     if (!fonts) return markTestSkipped('macOS fonts not found');
-    await strip(t, Brightness.dark, 'terminal_rail', compact: {1, 2}, rail: true, height: 320);
+    await strip(t, Brightness.dark, 'terminal_rail', compact: {1, 2}, rail: Axis.vertical, height: 320);
+  });
+  testWidgets('terminal rail, bottom', (t) async {
+    if (!fonts) return markTestSkipped('macOS fonts not found');
+    await strip(t, Brightness.dark, 'terminal_rail_bottom', compact: {1, 2}, rail: Axis.horizontal, height: 320);
   });
 }
 
@@ -47,7 +52,7 @@ Future<void> strip(
   int current = 0,
   double width = 1200,
   double height = 160,
-  bool rail = false,
+  Axis? rail,
 }) async {
   const tabs = <TabData>[
     (
@@ -87,20 +92,10 @@ Future<void> strip(
       debugShowCheckedModeBanner: false,
       theme: deckTheme(b),
       home: Scaffold(
-        body: Row(
+        body: Flex(
+          direction: rail == Axis.horizontal ? Axis.vertical : Axis.horizontal,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (rail)
-              ProjectRail(
-                projects: const [
-                  (key: 'vpn-ios', name: 'VPN iOS', logo: null, platforms: ['apple'], waiting: 0),
-                  (key: 'backend', name: 'Backend', logo: null, platforms: [], waiting: 0),
-                  (key: 'other', name: 'No project', logo: null, platforms: [], waiting: 1),
-                ],
-                selected: compact.isEmpty ? null : const {'vpn-ios'},
-                onAll: () {},
-                onPick: (_) {},
-              ),
             Expanded(
               child: Column(
                 children: [
@@ -112,7 +107,7 @@ Future<void> strip(
                     onClose: (_) {},
                     onMove: (_, _) {},
                     add: IconButton(onPressed: () {}, icon: const Icon(Icons.add_rounded, size: 18)),
-                    trailing: [IconButton(onPressed: () {}, icon: const Icon(Icons.more_vert_rounded, size: 18))],
+                    trailing: [if (rail == null) IconButton(onPressed: () {}, icon: const Icon(Icons.more_vert_rounded, size: 18))],
                   ),
                   Expanded(
                     child: ColoredBox(color: terminalBackground, child: const SizedBox.expand()),
@@ -120,6 +115,19 @@ Future<void> strip(
                 ],
               ),
             ),
+            if (rail != null)
+              ProjectRail(
+                projects: const [
+                  (key: 'vpn-ios', name: 'VPN iOS', logo: null, platforms: ['apple'], waiting: 0),
+                  (key: 'backend', name: 'Backend', logo: null, platforms: [], waiting: 0),
+                  (key: 'other', name: 'No project', logo: null, platforms: [], waiting: 1),
+                ],
+                selected: compact.isEmpty ? null : const {'vpn-ios'},
+                onAll: () {},
+                onPick: (_) {},
+                axis: rail,
+                end: IconButton(onPressed: () {}, icon: const Icon(Icons.more_vert_rounded, size: 18)),
+              ),
           ],
         ),
       ),

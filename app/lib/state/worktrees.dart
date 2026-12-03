@@ -81,20 +81,27 @@ class WorktreeTasks extends _$WorktreeTasks {
   @override
   void build() {}
 
-  /// Starts task [name] in [project]: a new branch from origin's default
-  /// branch, in a worktree under `.claude/worktrees/`, and a Claude session
-  /// in it. The main checkout never moves.
-  Future<void> start(ProjectConfig project, String name) async {
+  /// The branches a task in [project] may start from, and the one it takes
+  /// by default (develop when there is one).
+  Future<({List<String> choices, String base})> sources(ProjectConfig project) async {
+    final root = _root(project);
+    return (choices: await branches(root), base: await taskBase(root));
+  }
+
+  /// Starts task [name] in [project]: a new branch from [base] (by default
+  /// develop, else origin's default branch), in a worktree under
+  /// `.claude/worktrees/`, and a Claude session in it. The main checkout
+  /// never moves.
+  Future<void> start(ProjectConfig project, String name, {String? base}) async {
     final branch = taskBranch(name);
     if (branch.isEmpty) throw StateError('Give the task a name.');
-    final root = project.dir == null ? null : expandHome(project.dir!);
-    if (root == null || !Directory(root).existsSync()) throw StateError('Set the folder of ${project.name} in Settings.');
+    final root = _root(project);
     final path = p.join(root, worktreesDir, branch.replaceAll('/', '-'));
     if (Directory(path).existsSync()) throw StateError('$branch has a worktree already: resume it from Worktrees.');
-    final base = await defaultBase(root);
-    if (base.startsWith('origin/')) await fetchQuietly(root, base.substring(7));
+    final from = base ?? await taskBase(root);
+    if (from.startsWith('origin/')) await fetchQuietly(root, from.substring(7));
     await excludeLocally(root, '/$worktreesDir/');
-    await addWorktree(root, path, branch, base);
+    await addWorktree(root, path, branch, from);
     ref.invalidate(worktreesProvider);
     final id = newSessionId();
     await ref
@@ -120,6 +127,12 @@ class WorktreeTasks extends _$WorktreeTasks {
   Future<void> remove(Worktree w) async {
     await removeWorktree(w.root, w.path);
     ref.invalidate(worktreesProvider);
+  }
+
+  String _root(ProjectConfig project) {
+    final root = project.dir == null ? null : expandHome(project.dir!);
+    if (root == null || !Directory(root).existsSync()) throw StateError('Set the folder of ${project.name} in Settings.');
+    return root;
   }
 
   TermInfo _info(ProjectConfig project, String name, String path) => TermInfo(

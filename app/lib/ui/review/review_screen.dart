@@ -29,6 +29,7 @@ import '../map/sequence_view.dart';
 import '../project/project_screen.dart';
 import '../severity.dart';
 import '../../data/review_store.dart' show FixBuriedError;
+import '../branch_picker.dart';
 import '../common.dart';
 import '../app_nav.dart';
 import '../parts.dart';
@@ -132,70 +133,6 @@ Future<void> startLocalReview(BuildContext context, WidgetRef ref, String projec
   // Reviewer feedback waiting: Claude addresses it. None, on a new review: it hunts bugs.
   unawaited(notifier.startLocal((project: project, id: opened), fresh: !exists).then((_) {}, onError: (_) {}));
   if (context.mounted) goReview(context, project, opened);
-}
-
-/// A branch from [choices], filtered as you type. Null when cancelled.
-Future<String?> pickBranch(BuildContext context, List<String> choices, String current) => showDialog<String>(
-  context: context,
-  builder: (_) => _BranchPicker(choices: choices, current: current),
-);
-
-class _BranchPicker extends StatefulWidget {
-  const _BranchPicker({required this.choices, required this.current});
-
-  final List<String> choices;
-  final String current;
-
-  @override
-  State<_BranchPicker> createState() => _BranchPickerState();
-}
-
-class _BranchPickerState extends State<_BranchPicker> {
-  var _filter = '';
-
-  @override
-  Widget build(BuildContext context) {
-    // The current target first, so Enter keeps it.
-    final shown = [
-      for (final b in [widget.current, ...widget.choices.where((b) => b != widget.current)])
-        if (b.toLowerCase().contains(_filter.toLowerCase())) b,
-    ];
-    return AlertDialog(
-      title: const Text('Target branch'),
-      content: SizedBox(
-        width: 420,
-        height: 360,
-        child: Column(
-          children: [
-            TextField(
-              autofocus: true,
-              decoration: const InputDecoration(hintText: 'Filter branches', prefixIcon: Icon(Icons.search_rounded, size: 18)),
-              onChanged: (v) => setState(() => _filter = v),
-              onSubmitted: (_) => shown.isEmpty ? null : Navigator.pop(context, shown.first),
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: Material(
-                type: MaterialType.transparency,
-                child: ListView(
-                  children: [
-                    for (final b in shown)
-                      ListTile(
-                        dense: true,
-                        selected: b == widget.current,
-                        title: Text(b, style: mono(context.t.bodyMedium!)),
-                        onTap: () => Navigator.pop(context, b),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'))],
-    );
-  }
 }
 
 enum SideMode { files, chapters, tree }

@@ -56,6 +56,14 @@ void main() {
     expect(await linkedWorktrees(root), isEmpty);
   });
 
+  test('a task starts from develop when there is one, else the default branch', () async {
+    expect(await taskBase(root), 'main');
+    git(['branch', 'develop']);
+    expect(await taskBase(root), 'develop');
+    git(['update-ref', 'refs/remotes/origin/develop', 'HEAD']);
+    expect(await taskBase(root), 'origin/develop');
+  });
+
   test('task names become branch names', () {
     expect(taskBranch('  fix login crash '), 'fix-login-crash');
     expect(taskBranch('feat/AVPN-123'), 'feat/AVPN-123');

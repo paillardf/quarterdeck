@@ -164,6 +164,15 @@ Future<String> defaultBase(String root) async {
   }
 }
 
+/// The branch a new task starts from by default: develop when the project
+/// has one (origin's, else a local one), else origin's default branch.
+Future<String> taskBase(String root) async {
+  for (final ref in ['origin/develop', 'develop']) {
+    if ((await Process.run('git', ['rev-parse', '--verify', '--quiet', '$ref^{commit}'], workingDirectory: root)).exitCode == 0) return ref;
+  }
+  return defaultBase(root);
+}
+
 /// Every branch a review may diff from: origin's, then the local ones
 /// origin does not have. A local copy of an origin branch is left out: it
 /// is often behind, and the merge request would target origin's.

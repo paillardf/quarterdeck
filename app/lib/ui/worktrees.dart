@@ -15,12 +15,14 @@ import '../state/sessions.dart';
 import '../state/settings.dart';
 import '../state/terminals.dart';
 import '../state/worktrees.dart';
+import 'branch_picker.dart';
 import 'common.dart';
 import 'parts.dart';
 import 'theme.dart';
 
-/// Asks for a task name (and the project, when [project] is null), then
-/// starts it in a new worktree.
+/// Asks for a task name, the branch it starts from (develop by default when
+/// there is one) and the project when [project] is null, then starts it in
+/// a new worktree.
 Future<void> newTask(BuildContext context, WidgetRef ref, {ProjectConfig? project}) async {
   final cfg = await ref.read(settingsProvider.future);
   if (!context.mounted) return;
@@ -29,34 +31,78 @@ Future<void> newTask(BuildContext context, WidgetRef ref, {ProjectConfig? projec
       if (p.dir != null) p,
   ];
   if (projects.isEmpty) return showToast(context, 'Set a project folder in Settings first.');
-  final picked = await showDialog<(ProjectConfig, String)>(
+  final tasks = ref.read(worktreeTasksProvider.notifier);
+  final picked = await showDialog<(ProjectConfig, String, String?)>(
     context: context,
-    builder: (_) => _NewTaskDialog(projects: projects, project: project ?? projects.first, choose: project == null),
+    builder: (_) => NewTaskDialog(projects: projects, project: project ?? projects.first, choose: project == null, sources: tasks.sources),
   );
   if (picked == null) return;
   try {
-    await ref.read(worktreeTasksProvider.notifier).start(picked.$1, picked.$2);
+    await tasks.start(picked.$1, picked.$2, base: picked.$3);
   } catch (e) {
     if (context.mounted) showToast(context, 'Could not start the task: $e');
   }
 }
 
-class _NewTaskDialog extends StatefulWidget {
-  const _NewTaskDialog({required this.projects, required this.project, required this.choose});
+/// Asks for a task's name, the branch it starts from and its project.
+/// Pops (project, name, source branch).
+class NewTaskDialog extends StatefulWidget {
+  const NewTaskDialog({super.key, required this.projects, required this.project, required this.choose, required this.sources});
 
   final List<ProjectConfig> projects;
   final ProjectConfig project;
+
+  /// The branches a task in a project may start from, and the default one.
+  final Future<({List<String> choices, String base})> Function(ProjectConfig) sources;
 
   /// Show the project picker.
   final bool choose;
 
   @override
-  State<_NewTaskDialog> createState() => _NewTaskDialogState();
+  State<NewTaskDialog> createState() => NewTaskDialogState();
 }
 
-class _NewTaskDialogState extends State<_NewTaskDialog> {
+class NewTaskDialogState extends State<NewTaskDialog> {
   late var _project = widget.project;
   final _name = TextEditingController();
+
+  /// The branches of [_project]; null while they load or when git failed.
+  List<String>? _choices;
+
+  /// The branch the task starts from; null leaves the default to [WorktreeTasks.start].
+  String? _base;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final project = _project;
+    setState(() {
+      _choices = null;
+      _base = null;
+    });
+    try {
+      final s = await widget.sources(project);
+      if (mounted && _project == project) {
+        setState(() {
+          _choices = s.choices;
+          _base = s.base;
+        });
+      }
+    } catch (_) {
+      // The task then starts from the default branch.
+    }
+  }
+
+  Future<void> _pickBase() async {
+    final choices = _choices, base = _base;
+    if (choices == null || base == null) return;
+    final picked = await pickBranch(context, choices, base, title: 'Start from');
+    if (picked != null && mounted) setState(() => _base = picked);
+  }
 
   @override
   void dispose() {
@@ -65,7 +111,7 @@ class _NewTaskDialogState extends State<_NewTaskDialog> {
   }
 
   void _start() {
-    if (taskBranch(_name.text).isNotEmpty) Navigator.pop(context, (_project, _name.text));
+    if (taskBranch(_name.text).isNotEmpty) Navigator.pop(context, (_project, _name.text, _base));
   }
 
   @override
@@ -84,7 +130,11 @@ class _NewTaskDialogState extends State<_NewTaskDialog> {
                 initialValue: _project,
                 decoration: const InputDecoration(labelText: 'Project'),
                 items: [for (final p in widget.projects) DropdownMenuItem(value: p, child: Text(p.name))],
-                onChanged: (p) => setState(() => _project = p ?? _project),
+                onChanged: (p) {
+                  if (p == null || p == _project) return;
+                  _project = p;
+                  _load();
+                },
               ),
               const SizedBox(height: 12),
             ],
@@ -95,10 +145,18 @@ class _NewTaskDialogState extends State<_NewTaskDialog> {
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) => _start(),
             ),
+            const SizedBox(height: 12),
+            InkWell(
+              onTap: _choices == null ? null : _pickBase,
+              child: InputDecorator(
+                decoration: const InputDecoration(labelText: 'From', suffixIcon: Icon(Icons.unfold_more_rounded, size: 18)),
+                child: Text(_base ?? 'Default branch', style: mono(context.t.bodyMedium!)),
+              ),
+            ),
             const SizedBox(height: 10),
             Text(
               branch.isEmpty
-                  ? 'A new branch from origin\'s default branch, in its own worktree, with a Claude session in it.'
+                  ? 'A new branch from ${_base ?? 'the default branch'}, in its own worktree, with a Claude session in it.'
                   : 'Branch $branch in ${tildeHome(_project.dir!)}/$worktreesDir/${branch.replaceAll('/', '-')}',
               style: context.t.bodySmall,
             ),

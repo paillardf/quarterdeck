@@ -345,10 +345,7 @@ class Reviews extends _$Reviews implements ReviewBackend {
     final own = svc?.review.own ?? false;
     // Rounds are for reviewers: on your own merge request it is the analysis.
     final next = !findings && !resume && !own && svc?.lastPublishedRound != null;
-    // A local review is one you asked for on your own branch: it hunts bugs
-    // even when the branch has your merge request. Opened from the merge
-    // request, your own one gets the analysis only.
-    final analyze = own && !(svc?.review.local ?? false);
+    final analyze = svc != null && analyzesOnly(svc.review);
     final skills = (await ref.read(settingsProvider.future)).claude.reviewSkills;
     final base = analyze ? analyzePrompt : reviewPrompt(skills);
     await _session(
@@ -367,6 +364,14 @@ class Reviews extends _$Reviews implements ReviewBackend {
       skills: !analyze && skills.isNotEmpty,
     );
   }
+
+  /// Your own merge request gets the analysis only (notes, chapters,
+  /// features, ticket check), no bug hunt. A local review, one you asked for
+  /// on a branch from the sidebar, hunts bugs even when the branch has your
+  /// merge request. [Review.local] alone does not tell them apart: opened
+  /// from the merge request, your own branch is local too. Only a local
+  /// review has a [Review.folder].
+  static bool analyzesOnly(Review r) => r.own && r.folder == null;
 
   /// Starts the session that answers the threads waiting on Claude: talk,
   /// answers to post, and the fixes asked, committed locally.

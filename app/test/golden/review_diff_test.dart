@@ -183,9 +183,8 @@ void main() {
       ),
       size: const Size(900, 1000),
       go: (t) async {
-        // Opening the chat opens the box to Claude too.
-        await t.tap(find.text('Show the chat (2)'));
-        await t.pump();
+        // An undecided talk with Claude starts open, with the box to Claude.
+        expect(find.text('Show the chat (2)'), findsNothing);
         expect(find.text('Ask Claude…'), findsNothing);
       },
     ),

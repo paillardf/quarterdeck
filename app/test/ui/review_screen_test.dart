@@ -89,8 +89,7 @@ void main() {
     await open(t, sampleReview());
     await openFromInbox(t, 't1');
     expect(cardOf('t1'), findsOneWidget);
-    await t.tap(find.descendant(of: cardOf('t1'), matching: find.text('Ask Claude…')));
-    await t.pump();
+    // Its talk with Claude is undecided: the box is open already.
     await t.enterText(find.descendant(of: cardOf('t1'), matching: find.byType(TextField)), 'Why two deletes?');
     await t.tap(find.descendant(of: cardOf('t1'), matching: find.text('Send')));
     for (var i = 0; i < 4; i++) {

@@ -11,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   final threads = {for (final x in sampleThreads(sampleReviewDiff())) x.id: x};
+  // t6 without its talk with Claude: nothing keeps it open.
+  final t6 = threads['t6']!.copyWith(messages: threads['t6']!.messages.where(isPosted).toList());
 
   Future<List<String>> pump(WidgetTester t, Thread th, {bool outdated = false}) async {
     final asked = <String>[];
@@ -49,12 +51,33 @@ void main() {
   });
 
   testWidgets('a resolved or outdated thread starts folded, on its opening comment', (t) async {
-    final th = threads['t6']!.copyWith(authorType: 'remote', answer: null, decision: null);
+    final th = t6.copyWith(authorType: 'remote', answer: null, decision: null);
     for (final (thread, outdated) in [(th.copyWith(state: 'resolved'), false), (th, true)]) {
       await pump(t, thread, outdated: outdated);
       expect(find.text('Show'), findsOneWidget);
       expect(find.text(th.messages.first.body.split('\n').first), findsOneWidget);
     }
+  });
+
+  testWidgets('a talk with Claude stays open, chat shown, until you decide', (t) async {
+    final th = threads['t6']!.copyWith(
+      authorType: 'remote',
+      state: 'published',
+      decision: null,
+      messages: [
+        ...threads['t6']!.messages,
+        const Message(id: 'q', author: 'user', body: 'Is the retry safe here?'),
+        const Message(id: 'a', author: 'agent', body: 'Yes: the call is idempotent.'),
+      ],
+    );
+    expect(discussing(th), isTrue);
+    // Outdated would fold it; the talk keeps it open with the chat shown.
+    await pump(t, th, outdated: true);
+    expect(find.text('Show'), findsNothing);
+    expect(find.text('Yes: the call is idempotent.'), findsOneWidget);
+    expect(discussing(th.copyWith(decision: 'accept')), isFalse);
+    expect(discussing(th.copyWith(state: 'resolved')), isFalse);
+    expect(discussing(th.copyWith(state: 'dismissed')), isFalse);
   });
 
   testWidgets('a card that shrinks after Accept, its top above the screen, stays in sight', (t) async {
@@ -63,7 +86,7 @@ void main() {
     addTearDown(t.view.reset);
     final scroll = ScrollController();
     addTearDown(scroll.dispose);
-    var th = threads['t6']!.copyWith(authorType: 'remote');
+    var th = t6.copyWith(authorType: 'remote');
     await t.pumpWidget(
       MaterialApp(
         theme: deckTheme(Brightness.light),
@@ -133,7 +156,7 @@ void main() {
   });
 
   testWidgets('the chat box stays open after sending', (t) async {
-    final asked = await pump(t, threads['t6']!.copyWith(authorType: 'remote'));
+    final asked = await pump(t, t6.copyWith(authorType: 'remote'));
     await t.tap(find.text('Ask Claude…'));
     await t.pump();
     await t.enterText(find.byType(TextField), 'Why?');
@@ -144,7 +167,7 @@ void main() {
   });
 
   testWidgets('Enter sends, Shift+Enter adds a line', (t) async {
-    final asked = await pump(t, threads['t6']!.copyWith(authorType: 'remote'));
+    final asked = await pump(t, t6.copyWith(authorType: 'remote'));
     await t.tap(find.text('Ask Claude…'));
     await t.pump();
     await t.enterText(find.byType(TextField), 'Why');
@@ -159,9 +182,8 @@ void main() {
   });
 
   testWidgets('the answer comes before the chat, and the box to write in is last', (t) async {
+    // An undecided talk with Claude starts open, its box under it.
     await pump(t, threads['t1']!);
-    await t.tap(find.text('Show the chat (2)'));
-    await t.pump();
     final answer = t.getTopLeft(find.textContaining('not in a transaction')).dy;
     final talk = t.getTopLeft(find.textContaining('Is a crash between')).dy;
     final box = t.getTopLeft(find.byType(TextField)).dy;

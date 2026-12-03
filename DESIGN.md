@@ -172,6 +172,11 @@ goal, and two copies of the map code exist until Skim is retired.
   fresh read; the cost is one session id stored per review. Skim kept one
   session alive on `skim wait`; Deck has no terminal to keep, and starts the
   session again when a question comes in while one runs.
+- A thread you are talking about with Claude (your question and its answer
+  in the chat, no Accept or Reject yet) stays open with its chat and box,
+  whatever its state (on the merge request, outdated). It folds when you
+  decide, it is resolved, or you fold it; your Fold and Hide clicks are kept
+  in the page's storage, so a card built again keeps them (2026-12-03).
 - Fix now edits only in a working tree on the review's head: the folder
   that already has the branch checked out, else a worktree under
   `cache/worktrees/<project>/<review>`. The reviewer's own checkout and

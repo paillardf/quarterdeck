@@ -280,6 +280,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   }
 
   Widget _threadCard(Thread t, {bool outdated = false, bool own = false}) => ThreadCard(
+    key: ValueKey('thread-${t.id}'),
     thread: t,
     outdated: outdated,
     own: own,

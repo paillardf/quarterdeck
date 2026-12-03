@@ -46,6 +46,15 @@ bool _undecided(Thread t) => t.answer != null && t.decision == null && _live(t);
 bool _rejected(Thread t) => t.state == 'dismissed' || t.decision == 'reject';
 
 /// Still talked over: not rejected, not closed on the forge.
+/// You are talking with Claude on [t] and have not decided: it stays open,
+/// chat shown, until you Accept, Reject or resolve it, or fold it yourself.
+bool discussing(Thread t) =>
+    _live(t) &&
+    !_rejected(t) &&
+    t.decision == null &&
+    t.messages.any((m) => m.author == 'user' && !isPosted(m)) &&
+    (t.waiting || t.messages.any((m) => m.author == 'agent' && !isPosted(m)));
+
 bool _live(Thread t) => t.state == 'open' || t.state == 'published';
 
 String _short(String sha) => sha.substring(0, sha.length.clamp(0, 7));
@@ -547,11 +556,19 @@ class ThreadCard extends StatefulWidget {
 }
 
 class _ThreadCardState extends State<ThreadCard> {
-  /// Null: the default, folded once there is an answer.
-  bool? _chat;
+  /// Your Fold and Hide clicks, kept in the page's storage so a card built
+  /// again (scrolled away and back, the review reloaded) keeps them.
+  T? _kept<T>(String what) => PageStorage.maybeOf(context)?.readState(context, identifier: 'thread-$what-${widget.thread.id}') as T?;
+  void _keep(String what, Object? v) => PageStorage.maybeOf(context)?.writeState(context, v, identifier: 'thread-$what-${widget.thread.id}');
+
+  /// Null: the default, folded once there is an answer, unless you are
+  /// talking with Claude on it.
+  bool? get _chat => _kept<bool>('chat');
+  set _chat(bool? v) => _keep('chat', v);
 
   /// Null: the default, folded when the thread asks nothing of you.
-  bool? _folded;
+  bool? get _folded => _kept<bool>('folded');
+  set _folded(bool? v) => _keep('folded', v);
 
   /// The chat box was opened with Ask Claude.
   var _asking = false;
@@ -593,7 +610,8 @@ class _ThreadCardState extends State<ThreadCard> {
     // Waits on Claude, or on your Accept or Reject: stays open.
     final needsYou = t.waiting || (t.answer != null && t.decision == null && !_rejected(t));
     final settled = _rejected(t) || widget.quiet || t.state == 'resolved' || widget.outdated;
-    if (_folded ?? (settled && !needsYou)) {
+    final talking = discussing(t);
+    if (_folded ?? (settled && !needsYou && !talking)) {
       final label = _rejected(t)
           ? 'rejected'
           : t.state == 'resolved'
@@ -628,7 +646,7 @@ class _ThreadCardState extends State<ThreadCard> {
       for (final m in t.messages)
         if (!isPosted(m)) m,
     ];
-    final chatOpen = _chat ?? (t.answer == null || t.waiting || _asking);
+    final chatOpen = _chat ?? (t.answer == null || t.waiting || _asking || talking);
     final live = _live(t) && !_rejected(t);
     // Once you talk with Claude, the box stays open under the chat.
     final asking = live && (_asking || (chatOpen && talk.isNotEmpty));

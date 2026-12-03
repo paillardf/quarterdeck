@@ -399,31 +399,50 @@ For each finding call `add_thread`:
 `body` is the comment exactly as it would be posted on the merge request,
 written to the author: it becomes the thread's answer.
 
-- `body` on a line: **40 words maximum.** One short sentence for what is
-  wrong, one for what it costs. A `question` is the question alone. Cut what
-  the reviewer has under their eyes: do not describe what the code does, do
-  not quote it, do not list the cases, do not compare with the MR
-  description. No parenthesis, no figures you did not read in the code, at
-  most one `file:line` and only when the mechanism is in another file. No
-  fix in prose. A `suggestion` only when it is a complete, compiling
-  replacement of the anchored lines.
-- `body` on the whole change (no `path`): the reviewer has no code next to
-  it, so give what they need to judge, a short paragraph. Still no fix.
+**Write it for someone who opens this hunk cold.** The reviewer reads it
+before they have read the code around it, and the author often did not write
+the change by hand: neither holds the context you built while reading. The
+comment has to stand on its own, without a follow-up question.
 
-  Too long: "After the Pro taps the Settings button (page.dart:334) and grants
-  the camera permission, coming back to the app fires `resumed` but
-  `_permissionDenied` is never re-evaluated, so the error view stays on screen
-  and the camera only works after closing and reopening the page. The denied
-  state also does not distinguish a one-time refusal from a permanent one, so
-  a first "deny" is sent straight to system settings."
+- `body` on a line, a `must-fix` or a `suggestion`: **100 words maximum**, in
+  this order:
+  1. **The claim, in the first sentence**, starting from what triggers it:
+     "When the upload fails, the screen says saved and the draft is already
+     deleted." A reader who stops here knows what is wrong.
+  2. **How it gets there**: the steps from that trigger to the wrong result,
+     with the `file:line` of each step outside the anchored lines. When the
+     change made things worse, say so: "Before this change … now …".
+  3. **How you know**, in one clause: the guard you looked for, the caller
+     you read, the library source line. This is what lets the reader tell a
+     real finding from a false one.
+  4. **A way out**, in one line: the direction and what it costs. One option,
+     the author decides. A `suggestion` only when it is a complete, compiling
+     replacement of the anchored lines.
+- A `nit` is one or two sentences. A `question` is the question and the one
+  fact that raises it.
+- `body` on the whole change (no `path`): the same order, a short paragraph.
 
-  Right: "`_permissionDenied` is not re-checked on `resumed`. After granting
-  the permission in Settings the error view stays until the page is
-  reopened."
+Use the names in the code, and plain words for the rest. Never a name you
+coined while reading ("the late retry", "the shadow cache"): the
+reader cannot know what it means. Name the symbol rather than "this" or "it".
+Do not quote code the hunk shows. No figures you did not read in the code.
 
-One message per finding, and stop there. Do not follow it with an example, a
-rationale or a fix nobody asked for: the reviewer reads every thread, and the
-ones they want more on they ask about with one click. Silence is the default.
+Before each `add_thread`, read the body as someone who sees only the
+anchored hunk. If they would have to ask "why?", "how does it get there?" or
+"what do I do?", add the missing step.
+
+  Too thin: "`_permissionDenied` is not re-checked on `resumed`. The error
+  view stays."
+
+  Right: "After granting the camera permission in Settings, the error view
+  stays until the page is reopened. Coming back fires `resumed`
+  (page.dart:120), but only `initState` sets `_permissionDenied`
+  (page.dart:64), so it keeps the old refusal. Re-checking the permission in
+  the `resumed` handler fixes it: a few lines, and the existing widget test
+  can cover it."
+
+One message per finding. The follow-up buttons are for a reader who wants
+more than this; a good finding rarely needs them.
 
 Do not add threads on hidden files. Do not comment on formatting.
 ''';
@@ -471,10 +490,13 @@ message is the user's:
 - **`Example?`** `reply` with the smallest case that goes wrong: the input
   or the sequence, then the wrong result. **Five lines maximum**, code
   included. For a point you could not settle, the case you could not settle.
-- **`More context?`** `reply` with why it matters and how the code gets
-  there, citing `file:line`. **Five lines maximum**.
-- **`Possible fix?`** `reply` with one way to fix it, **three lines
-  maximum**: the idea and what it costs. Attach a `suggestion` only when it
+- **`More context?`** `reply` with what the answer left out: why it matters
+  and each step from the trigger to the wrong result, citing `file:line`.
+  **Five lines maximum**. When the answer itself lacked a step a cold reader
+  needs, also `set_answer` with it added.
+- **`Possible fix?`** `reply` with the concrete change, **three lines
+  maximum**: which lines change and how, and what it costs. Go further than
+  the direction the answer already gives. Attach a `suggestion` only when it
   is a complete, compiling replacement of the anchored lines.
 - **`Shorter.`** `set_answer` with the same point in fewer words.
 - **Anything else** is the user's question or context. Read the code with

@@ -449,6 +449,22 @@ worktrees left out), nothing is stored; a row goes back to its running tab or
 runs `claude --continue` there, since Claude keeps sessions per folder.
 Remove keeps the branch.
 
+**Work on a branch is a card (2026-12-03).** Work started without a ticket
+(a New task worktree, or the main checkout moved to a branch of its own) had
+no card, and once its merge request waited for a reviewer it sat in Waiting
+out of sight. Now each checked out branch that no card covers is a Task card
+(provider Branch), key `tree:<path>` like its terminal tab, titled with the
+title Claude gave its last session there. A merge request from the branch, or
+a ticket its name holds, covers it, so the work keeps one card. New task puts
+its card in Doing; Claude on the card goes back to the branch's tab or
+session. Base branches, a main checkout with no commits or edits, and
+branches whose remote is gone (merged) make none. Nothing is stored but
+triage: Won't Do or Done on the card hides it for good. Your own merge
+request with no approval and no activity for 3 days comes back to Next
+("remind your reviewers") instead of waiting quietly. We kept sessions free
+of a required task: quick talks would pay for it. Tradeoff: one git call per
+project and a transcript tail read per branch each minute.
+
 **Start on the left, run in the terminal (2026-12-01).** The sidebars list
 what can be picked up or started; what runs is managed in the terminal's
 tabs. On the board each project's worktrees sit indented under it (a right

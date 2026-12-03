@@ -382,3 +382,11 @@ Future<DiffSnapshot> deriveSnapshot(String root, String baseSha, String headSha,
   }
   return DiffSnapshot(baseSha: baseSha, headSha: headSha, baseRef: baseRef, headRef: headRef, files: files, hidden: config.hiddenByDefault);
 }
+
+/// Local branches whose upstream was deleted on the remote: most often merged,
+/// with "delete source branch" on. A branch never pushed has no upstream and
+/// is not listed.
+Future<Set<String>> goneBranches(String root) async => {
+  for (final l in (await _git(root, ['for-each-ref', '--format=%(refname:short) %(upstream:track)', 'refs/heads'])).split('\n'))
+    if (l.endsWith(' [gone]')) l.substring(0, l.length - 7),
+};

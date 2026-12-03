@@ -218,6 +218,21 @@ void main() {
     ),
   );
   testWidgets(
+    'board, work on a branch with no ticket or MR',
+    (t) => shot(
+      t,
+      'board_branch',
+      go: (t) async {
+        // The menu's provider list scrolls past Branch: search the title.
+        await t.enterText(find.descendant(of: find.byType(FilterField), matching: find.byType(TextField)), 'onboarding copy');
+        await t.pump(const Duration(milliseconds: 100));
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+        await t.pump(const Duration(milliseconds: 100));
+      },
+    ),
+  );
+
+  testWidgets(
     'board, done',
     (t) => shot(
       t,

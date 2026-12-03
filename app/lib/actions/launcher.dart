@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../claude/worker.dart' show newSessionId, workerFlags;
+import '../core/classify/branch.dart' show branchProvider;
 import '../core/models/card.dart';
 import '../core/models/config.dart';
 import '../core/projects.dart';
@@ -42,7 +43,8 @@ List<CardAction> actionsFor(DeckCard c, DeckConfig cfg) {
     if (c.threads.isNotEmpty) CardAction.archive,
     // Every card can start Claude: in its project folder, or the Deck folder.
     CardAction.claude,
-    if (dir != null && !messageProviders.contains(c.provider)) CardAction.ide,
+    // A branch card's Claude goes back to its checkout; the IDE would open the project folder.
+    if (dir != null && !messageProviders.contains(c.provider) && c.provider != branchProvider) CardAction.ide,
   ];
 }
 

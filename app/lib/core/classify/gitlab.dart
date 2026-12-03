@@ -69,11 +69,16 @@ DeckCard classifyMr(MrRecord mr, String me, DateTime now, {String provider = 'gi
       bucket = Bucket.blocked;
       score = idle;
       next = 'Waits for the pipeline to finish.';
+    } else if (mr.approvers.isEmpty && idle >= 3) {
+      // Out of sight in Waiting, it is forgotten: back to you, low in Next.
+      bucket = Bucket.action;
+      score = 40;
+      next = 'No review for ${idle}d: remind your reviewers.';
+      tags.insert(0, CardTag(TagTone.warn, 'No review for ${idle}d'));
     } else if (mr.approvers.isEmpty) {
       bucket = Bucket.blocked;
       score = idle;
       next = 'Waits for a reviewer.';
-      if (idle >= 3) tags.insert(0, CardTag(TagTone.warn, 'No review for ${idle}d'));
     } else {
       bucket = Bucket.blocked;
       score = idle;

@@ -220,3 +220,31 @@ Activity sessionActivity(SessionDay s, List<ProjectConfig> projects) {
     detail: '${_hm(s.start)}–${_hm(s.end)}, ${s.prompts} ${s.prompts == 1 ? 'prompt' : 'prompts'}',
   );
 }
+
+/// The title Claude gave the newest interactive session started in [cwd],
+/// or null. Reads only the end of the transcript, where the latest title is.
+Future<String?> lastTitleIn(String cwd) async {
+  final d = Directory(p.join(await _claudeDir(), 'projects', sessionFolderName(cwd)));
+  if (!d.existsSync()) return null;
+  final files = [
+    for (final f in d.listSync().whereType<File>())
+      if (f.path.endsWith('.jsonl')) (f: f, at: f.statSync().modified),
+  ]..sort((a, b) => b.at.compareTo(a.at));
+  for (final (:f, at: _) in files.take(5)) {
+    final raf = await f.open();
+    try {
+      final len = await raf.length();
+      if (!interactiveTranscript(utf8.decode(await raf.read(65536), allowMalformed: true))) continue;
+      await raf.setPosition(len > 262144 ? len - 262144 : 0);
+      String? title;
+      for (final line in utf8.decode(await raf.read(262144), allowMalformed: true).split('\n')) {
+        if (!line.contains('"ai-title"')) continue;
+        if (_entry(line) case {'type': 'ai-title', 'aiTitle': final String t} when t.trim().isNotEmpty) title = t.trim();
+      }
+      return title;
+    } finally {
+      await raf.close();
+    }
+  }
+  return null;
+}

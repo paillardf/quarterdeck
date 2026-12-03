@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import '../../actions/launcher.dart';
+import '../../core/classify/branch.dart';
 import '../../core/models/board_filter.dart';
 import '../../core/models/card.dart';
 import '../../core/models/config.dart';
@@ -157,8 +158,14 @@ List<BoardItem> buildItems(
   return out;
 }
 
-/// Cards Deck cannot close itself: messages and your notes.
-bool canMarkDone(DeckCard c) => messageProviders.contains(c.provider) || c.provider == 'todo';
+/// Cards Deck cannot close itself: messages, your notes and branches.
+bool canMarkDone(DeckCard c) => messageProviders.contains(c.provider) || c.provider == 'todo' || c.provider == branchProvider;
+
+/// [snaps] plus a card for each branch in [work] that no card covers yet.
+Map<String, Snapshot> withBranches(Map<String, Snapshot> snaps, Iterable<BranchWork> work) => {
+  ...snaps,
+  branchProvider: Snapshot(state: SourceState.ok, cards: branchCards(work, [for (final s in snaps.values) ...s.cards])),
+};
 
 /// Flow columns a card can be dropped on, and what that does.
 enum FlowDrop {
@@ -209,7 +216,7 @@ bool inView(BoardItem i, BoardView v) =>
     };
 
 /// Provider names on a card's top line. Your own notes are Deck's.
-const providerLabels = {'gitlab': 'GitLab', 'github': 'GitHub', 'jira': 'Jira', 'slack': 'Slack', 'mail': 'Mail', 'todo': 'Deck'};
+const providerLabels = {'gitlab': 'GitLab', 'github': 'GitHub', 'jira': 'Jira', 'slack': 'Slack', 'mail': 'Mail', 'todo': 'Deck', branchProvider: 'Branch'};
 
 /// Mail that wants a glance, not work: Flow sweeps it in one card.
 bool sweepable(DeckCard c) => c.provider == 'mail' && const {'noise', 'fyi', 'phishing'}.contains(c.kind);

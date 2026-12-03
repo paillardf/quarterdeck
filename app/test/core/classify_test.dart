@@ -77,9 +77,11 @@ void main() {
       expect(c.lane, Lane.mine);
     });
 
-    test('my MR without reviewer waits, and says so after 3 idle days', () {
+    test('my MR without review waits, then comes back to me after 3 idle days', () {
+      expect(classifyMr(mr(role: MrRole.mine, idle: 2), 'sam.lee', now).bucket, Bucket.blocked);
       final c = classifyMr(mr(role: MrRole.mine, idle: 4), 'sam.lee', now);
-      expect(c.bucket, Bucket.blocked);
+      expect(c.bucket, Bucket.action);
+      expect(c.next, 'No review for 4d: remind your reviewers.');
       expect(c.tags.first.label, 'No review for 4d');
     });
 

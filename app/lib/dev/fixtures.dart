@@ -110,6 +110,18 @@ List<Override> overrides(DeckConfig cfg, BoardState board, {EventRecord? ringing
       ),
     ],
   ),
+  branchWorkProvider.overrideWith(
+    (ref) async => [
+      (
+        project: 'vpn-ios',
+        root: '/Users/sam/work/vpn-ios',
+        path: '/Users/sam/work/vpn-ios/.claude/worktrees/onboarding-copy',
+        branch: 'feat/onboarding-copy',
+        uncommitted: 3,
+        title: 'Rewrite the onboarding copy',
+      ),
+    ],
+  ),
   projectOverviewStateProvider.overrideWith2((_) => FakeOverview()),
   projectNewCountProvider.overrideWith((ref, id) async => id == 'vpn-ios' ? 2 : 0),
   projectTalksProvider.overrideWith(

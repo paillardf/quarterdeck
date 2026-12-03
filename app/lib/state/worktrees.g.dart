@@ -39,6 +39,43 @@ final class WorktreesProvider extends $FunctionalProvider<AsyncValue<List<Worktr
 
 String _$worktreesHash() => r'aaa118ad18805e1041b996446f6f1edd64ef30f7';
 
+/// Every branch you work on, for the board's branch cards: each task
+/// worktree, and the project folder when it is on a branch of its own with
+/// commits or edits. Base branches, and branches whose remote was deleted
+/// (merged), are left out.
+
+@ProviderFor(branchWork)
+final branchWorkProvider = BranchWorkProvider._();
+
+/// Every branch you work on, for the board's branch cards: each task
+/// worktree, and the project folder when it is on a branch of its own with
+/// commits or edits. Base branches, and branches whose remote was deleted
+/// (merged), are left out.
+
+final class BranchWorkProvider extends $FunctionalProvider<AsyncValue<List<BranchWork>>, List<BranchWork>, FutureOr<List<BranchWork>>>
+    with $FutureModifier<List<BranchWork>>, $FutureProvider<List<BranchWork>> {
+  /// Every branch you work on, for the board's branch cards: each task
+  /// worktree, and the project folder when it is on a branch of its own with
+  /// commits or edits. Base branches, and branches whose remote was deleted
+  /// (merged), are left out.
+  BranchWorkProvider._()
+    : super(from: null, argument: null, retry: null, name: r'branchWorkProvider', isAutoDispose: true, dependencies: null, $allTransitiveDependencies: null);
+
+  @override
+  String debugGetCreateSourceHash() => _$branchWorkHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<List<BranchWork>> $createElement($ProviderPointer pointer) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<BranchWork>> create(Ref ref) {
+    return branchWork(ref);
+  }
+}
+
+String _$branchWorkHash() => r'db7cb4083d28b851e8fc8c31347ebfd086d4a714';
+
 @ProviderFor(WorktreeTasks)
 final worktreeTasksProvider = WorktreeTasksProvider._();
 
@@ -67,7 +104,7 @@ final class WorktreeTasksProvider extends $NotifierProvider<WorktreeTasks, void>
   }
 }
 
-String _$worktreeTasksHash() => r'1a23914707a298b54a1f85c7abc6a19daef9b7f1';
+String _$worktreeTasksHash() => r'1281d3491aa546407a765802d82d6037180f5c6c';
 
 abstract class _$WorktreeTasks extends $Notifier<void> {
   void build();

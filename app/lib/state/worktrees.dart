@@ -9,10 +9,13 @@ import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../claude/worker.dart' show newSessionId;
+import '../core/classify/branch.dart';
+import '../core/models/snapshot.dart' show Triage;
 import '../core/models/config.dart';
 import '../data/deck_home.dart';
 import '../data/review_git.dart';
-import '../sources/claude_sessions.dart' show hasSessionIn;
+import '../sources/claude_sessions.dart' show hasSessionIn, lastTitleIn;
+import 'board.dart';
 import 'project_info.dart' show logoFile;
 import 'settings.dart';
 import 'terminals.dart';
@@ -53,11 +56,46 @@ Future<List<Worktree>> worktrees(Ref ref) async {
   return found;
 }
 
+/// Every branch you work on, for the board's branch cards: each task
+/// worktree, and the project folder when it is on a branch of its own with
+/// commits or edits. Base branches, and branches whose remote was deleted
+/// (merged), are left out.
+@riverpod
+Future<List<BranchWork>> branchWork(Ref ref) async {
+  final trees = await ref.watch(worktreesProvider.future);
+  final cfg = await ref.watch(settingsProvider.future);
+  final found = <BranchWork>[];
+  for (final pr in cfg.projects) {
+    if (pr.dir == null) continue;
+    final root = expandHome(pr.dir!);
+    if (FileSystemEntity.typeSync(p.join(root, '.git')) == FileSystemEntityType.notFound) continue;
+    try {
+      final gone = await goneBranches(root);
+      final here = [
+        for (final w in trees)
+          if (w.project == pr.id && w.branch != null) (path: w.path, branch: w.branch!, uncommitted: w.uncommitted),
+      ];
+      if ((await checkouts(root)).where((c) => c.path == root).firstOrNull case final main? when !baseBranch(main.branch)) {
+        final edits = (await uncommittedFiles(root)).length;
+        final base = await defaultBase(root);
+        if (edits > 0 || await commitsAhead(root, base, main.branch) > 0) here.add((path: root, branch: main.branch, uncommitted: edits));
+      }
+      for (final w in here) {
+        if (baseBranch(w.branch) || gone.contains(w.branch)) continue;
+        found.add((project: pr.id, root: root, path: w.path, branch: w.branch, uncommitted: w.uncommitted, title: await lastTitleIn(w.path)));
+      }
+    } on ProcessException {
+      continue;
+    }
+  }
+  return found;
+}
+
 /// What a worktree is called on screen: its branch, else its folder.
 String worktreeName(Worktree w) => w.branch ?? p.basename(w.path);
 
-/// The terminal tab key of a task started in a worktree.
-String worktreeKey(String path) => 'tree:$path';
+/// The terminal tab key of a task started in a worktree: its card's key.
+String worktreeKey(String path) => branchKey(path);
 
 /// The running tab working in [w], if any: started here, or a ticket session
 /// (`claude -w <key>` from the project folder, its tab titled with the key).
@@ -103,6 +141,8 @@ class WorktreeTasks extends _$WorktreeTasks {
     await excludeLocally(root, '/$worktreesDir/');
     await addWorktree(root, path, branch, from);
     ref.invalidate(worktreesProvider);
+    // Its card goes straight to Doing.
+    await ref.read(boardProvider.notifier).setTriage(branchKey(path), Triage(startedAt: DateTime.now()));
     final id = newSessionId();
     await ref
         .read(terminalsProvider.notifier)
@@ -121,6 +161,9 @@ class WorktreeTasks extends _$WorktreeTasks {
     final id = newSessionId();
     await terms.open(info, ['claude', '--session-id', id].map(_q).join(' '), w.path, restore: 'claude --resume $id');
   }
+
+  /// Back to the branch of card [w]: in a worktree or the project folder.
+  Future<void> resumeWork(BranchWork w) => resume((project: w.project, root: w.root, path: w.path, branch: w.branch, uncommitted: w.uncommitted));
 
   /// Removes [w]'s folder. The branch stays, with its commits. Git refuses
   /// when edits are not committed.

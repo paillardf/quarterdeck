@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../actions/launcher.dart';
 import '../../sources/chrome.dart';
+import '../../core/classify/branch.dart';
 import '../../core/classify/message.dart';
 import '../../core/classify/time.dart';
 import '../../core/meetings.dart';
@@ -25,6 +26,7 @@ import '../../state/project_info.dart';
 import '../../state/reviews.dart';
 import '../../state/sessions.dart';
 import '../../state/settings.dart';
+import '../../state/worktrees.dart';
 import '../../state/terminals.dart';
 import '../activity/activity_pane.dart';
 import '../app_nav.dart';
@@ -82,6 +84,18 @@ class _BoardScreenState extends ConsumerState<BoardScreen> {
     final cfg = await ref.read(settingsProvider.future);
     // A merge request of a project with its repository set is reviewed in Deck.
     final c = i.card, project = workProject(c, cfg.projects);
+    // A branch card goes back to its checkout: its running tab or last session.
+    if (c.provider == branchProvider && a == CardAction.claude) {
+      final w = (ref.read(branchWorkProvider).value ?? const <BranchWork>[]).where((w) => branchKey(w.path) == c.key).firstOrNull;
+      if (w == null) return _toast('${c.ref} is no longer checked out.');
+      try {
+        await ref.read(worktreeTasksProvider.notifier).resumeWork(w);
+        await _start(c.key);
+      } catch (e) {
+        _toast('Could not resume: $e');
+      }
+      return;
+    }
     if ((a == CardAction.review || a == CardAction.feedback) && project?.repo != null && c.iid != null) {
       final own = a == CardAction.feedback;
       unawaited(_start(c.key));
@@ -164,7 +178,11 @@ class _BoardScreenState extends ConsumerState<BoardScreen> {
       case CardMenu.open:
         if (sourceUri(i.card) case final u?) await openLink(u, browserProfile(i.card, ref.read(settingsProvider).requireValue));
       case CardMenu.reload:
-        await b.reload(i.card);
+        if (i.card.provider == branchProvider) {
+          ref.invalidate(worktreesProvider);
+        } else {
+          await b.reload(i.card);
+        }
       case CardMenu.urgent:
         await b.setTriage(k, t.copyWith(urgent: !t.urgent));
       case CardMenu.pin:
@@ -219,7 +237,14 @@ class _BoardScreenState extends ConsumerState<BoardScreen> {
     final board = async.value ?? const BoardState();
     final now = clock.now();
     final meetings = cfg.providers['calendar']?.enabled == true ? upcoming(board.snapshots['calendar']?.events ?? const [], now) : const <EventRecord>[];
-    final all = buildItems(board.snapshots, board.triage, board.busy, cfg, now, links: board.links);
+    final all = buildItems(
+      withBranches(board.snapshots, ref.watch(branchWorkProvider).value ?? const []),
+      board.triage,
+      board.busy,
+      cfg,
+      now,
+      links: board.links,
+    );
     final filter = ref.watch(boardFilterStateProvider);
     final scoped = all.where((i) => matches(i, filter)).toList();
     final home = ref.watch(homeProvider);

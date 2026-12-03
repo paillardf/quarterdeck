@@ -119,8 +119,9 @@ class TermTab {
   final PtySession pty;
 
   /// The line that brings the session back after a restart, such as
-  /// `claude --resume <id>`. Null: the tab is not reopened.
-  final String? restore;
+  /// `claude --resume <id>`. Null: the tab is not reopened. It follows the
+  /// session: after `/clear`, it resumes the new one.
+  String? restore;
 
   /// The Claude session it runs, from its command line or its hooks.
   String? sessionId;
@@ -181,6 +182,13 @@ final _uuid = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]
 /// The Claude session id a command line starts or resumes.
 String? sessionIdIn(String line) =>
     RegExp(r"--(?:resume|session-id)'?[ =]'?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})").firstMatch(line)?[1];
+
+/// [line] resuming session [id] in place of the one it starts or resumes.
+/// Unchanged when it names none, as `claude --continue`.
+String resumingIn(String line, String id) => line.replaceFirstMapped(
+  RegExp(r"--(?:resume|session-id)('?[ =]'?)[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"),
+  (m) => '--resume${m[1]}$id',
+);
 
 /// A hooked Claude tab this long without output is not working any more.
 const _stopped = Duration(seconds: 10);
@@ -249,13 +257,20 @@ class Terminals extends _$Terminals {
   }
 
   /// Claude's hook in tab [id] says it is 'working', 'blocked' (asks you) or
-  /// 'done' (the turn ended). [session] is its Claude session id.
+  /// 'done' (the turn ended). [session] is its Claude session id: a new one
+  /// after `/clear`, which the tab then resumes after a restart.
   void hook(int id, String event, {String? session}) {
     final t = _tabs.where((t) => t.id == id).firstOrNull;
     if (t == null || t.exited) return;
+    // It goes into a shell line: only a session id's form is taken.
+    if (session != null && _uuid.hasMatch(session) && session != t.sessionId) {
+      t.sessionId = session;
+      if (t.restore case final line?) {
+        t.restore = resumingIn(line, session);
+        if (t.restore != line) unawaited(_save());
+      }
+    }
     t
-      // It goes into a shell line: only a session id's form is taken.
-      ..sessionId ??= session != null && _uuid.hasMatch(session) ? session : null
       ..hooked = true
       ..working = event == 'working'
       ..waiting = event == 'blocked';

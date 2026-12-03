@@ -24,4 +24,12 @@ void main() {
     expect(sessionIdIn('claude --resume $id'), id);
     expect(sessionIdIn('claude --continue'), isNull);
   });
+
+  test('after /clear, the restore line resumes the new session', () {
+    const old = '0b5c6f2e-1a2b-4c3d-8e9f-0123456789ab', now = '7d1e2f3a-4b5c-4d6e-8f70-112233445566';
+    expect(resumingIn('claude --resume $old', now), 'claude --resume $now');
+    expect(resumingIn("'claude' '--resume' '$old' '--append-system-prompt' 'Acme'", now), "'claude' '--resume' '$now' '--append-system-prompt' 'Acme'");
+    expect(resumingIn("'claude' '-n' 'Acme talk' '--session-id' '$old'", now), "'claude' '-n' 'Acme talk' '--resume' '$now'");
+    expect(resumingIn('claude --continue', now), 'claude --continue');
+  });
 }

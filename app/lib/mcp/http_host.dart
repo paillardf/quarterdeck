@@ -57,7 +57,7 @@ class HttpMcpHost {
 
   final ServerFactory factory;
 
-  /// `POST /tab?id=<tab>&session=<id>&state=<working|blocked|done>`, from the
+  /// `POST /tab?id=<tab>&session=<id>&state=<working|blocked|done|session>`, from the
   /// Claude hooks Deck gives the sessions it starts. The tab is missing in
   /// an outside terminal.
   final void Function(int? tab, String? session, String state)? onHook;
@@ -75,7 +75,7 @@ class HttpMcpHost {
       final id = int.tryParse(q['id'] ?? '');
       final session = q['session'];
       final state = q['state'];
-      if (!const {'working', 'blocked', 'done'}.contains(state)) return Response.badRequest();
+      if (!const {'working', 'blocked', 'done', 'session'}.contains(state)) return Response.badRequest();
       onHook?.call(id, session == null || session.isEmpty ? null : session, state!);
       return Response.ok('');
     }

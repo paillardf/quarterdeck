@@ -35,7 +35,7 @@ final class TerminalsProvider extends $NotifierProvider<Terminals, TermState> {
   }
 }
 
-String _$terminalsHash() => r'23de468994f57048792830102503a4de17070e46';
+String _$terminalsHash() => r'cf11ac5ef676a72f51019c0c8dd0722a883738a7';
 
 /// One set for the whole app: the tabs own processes, so it never disposes
 /// while the app runs.

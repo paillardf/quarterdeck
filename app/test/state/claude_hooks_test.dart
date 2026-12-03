@@ -46,6 +46,11 @@ void main() {
     ]);
   });
 
+  test('a session that starts names itself before any prompt', () async {
+    await fire('SessionStart', {'source': 'resume'});
+    expect(got, [(7, sid, 'session')]);
+  });
+
   test('in an outside terminal there is no tab, only the session', () async {
     await fire('Stop', {}, tab: '');
     expect(got, [(null, sid, 'done')]);

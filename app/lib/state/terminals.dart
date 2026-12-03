@@ -146,7 +146,8 @@ class TermTab {
 }
 
 /// Claude settings whose hooks POST the session's state to Deck on [port]:
-/// working, blocked (asks you) or done. They name the Deck tab ($DECK_TAB,
+/// working, blocked (asks you) or done, and 'session' when a session starts
+/// (launch, /resume, /clear, compaction) to name it before any prompt. They name the Deck tab ($DECK_TAB,
 /// empty in an outside terminal) and Claude's session id, read from the
 /// hook's input.
 Map<String, Object?> claudeHooks(int port) {
@@ -169,6 +170,7 @@ Map<String, Object?> claudeHooks(int port) {
       'PostToolUse': run(post('working'), '*'),
       'Notification': run(post('blocked'), 'permission_prompt|elicitation_dialog'),
       'Stop': run(post('done')),
+      'SessionStart': run(post('session')),
     },
   };
 }
@@ -257,8 +259,9 @@ class Terminals extends _$Terminals {
   }
 
   /// Claude's hook in tab [id] says it is 'working', 'blocked' (asks you) or
-  /// 'done' (the turn ended). [session] is its Claude session id: a new one
-  /// after `/clear`, which the tab then resumes after a restart.
+  /// 'done' (the turn ended), or 'session': it started one, at launch, on
+  /// /resume or /clear, which names it and changes no state. [session] is its
+  /// Claude session id, the one the tab resumes after a restart.
   void hook(int id, String event, {String? session}) {
     final t = _tabs.where((t) => t.id == id).firstOrNull;
     if (t == null || t.exited) return;
@@ -270,10 +273,12 @@ class Terminals extends _$Terminals {
         if (t.restore != line) unawaited(_save());
       }
     }
-    t
-      ..hooked = true
-      ..working = event == 'working'
-      ..waiting = event == 'blocked';
+    if (event != 'session') {
+      t
+        ..hooked = true
+        ..working = event == 'working'
+        ..waiting = event == 'blocked';
+    }
     _set();
   }
 

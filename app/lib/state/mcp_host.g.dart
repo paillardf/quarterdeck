@@ -37,4 +37,4 @@ final class McpHostProvider extends $FunctionalProvider<AsyncValue<HttpMcpHost>,
   }
 }
 
-String _$mcpHostHash() => r'e0eb7db080e5ff24fffccfb40f94a98528eb2a49';
+String _$mcpHostHash() => r'c18f196d97c20bcdca0a60189db89d138d0b7469';

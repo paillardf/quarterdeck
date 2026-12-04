@@ -362,6 +362,7 @@ class Reviews extends _$Reviews implements ReviewBackend {
       // Only the hunt for issues runs skills: not the analysis of your own
       // merge request, not the answers to threads.
       skills: !analyze && skills.isNotEmpty,
+      hunts: !analyze,
     );
   }
 
@@ -486,6 +487,7 @@ class Reviews extends _$Reviews implements ReviewBackend {
     required String prompt,
     String? edit,
     bool skills = false,
+    bool hunts = false,
     Set<String> extra = const {},
   }) async {
     if (state.runs[key]?.running ?? false) return;
@@ -495,6 +497,7 @@ class Reviews extends _$Reviews implements ReviewBackend {
     if (dir == null || !Directory(dir).existsSync()) return;
     final svc = await reviewOf(key.project, key.id);
     final resume = svc?.review.sessionId;
+    final before = {for (final t in svc?.review.threads ?? const <Thread>[]) t.id};
     final started = DateTime.now();
     _setRun(key, SessionRun(startedAt: started, step: step, kind: kind));
     final stop = _stops[key] = Completer<void>();
@@ -536,6 +539,20 @@ class Reviews extends _$Reviews implements ReviewBackend {
     _stops.remove(key);
     final s = await reviewOf(key.project, key.id);
     if (result.sessionId case final sid?) await s?.setSessionId(sid);
+    final found = s == null ? 0 : s.review.threads.where((t) => t.authorType == 'agent' && !before.contains(t.id)).length;
+    final hunted = hunts && result.error == null;
+    await s?.setLastSession(
+      LastSession(
+        kind: kind,
+        at: DateTime.now().toUtc().toIso8601String(),
+        seconds: result.seconds,
+        costUsd: result.costUsd,
+        error: result.error,
+        hunted: hunted,
+        findings: found,
+        summary: (result.text ?? '').trim(),
+      ),
+    );
     _setRun(key, state.runs[key]!.copyWith(step: result.error ?? 'Done', result: result));
     await _applyQueued(key, s);
     reviewChanged(key.project, key.id);
@@ -549,6 +566,12 @@ class Reviews extends _$Reviews implements ReviewBackend {
                 ? 'Review session failed'
                 : kind == 'answer'
                 ? 'Claude answered in the review'
+                : hunted
+                ? 'Review ready: ${found == 0
+                      ? 'no findings'
+                      : found == 1
+                      ? '1 finding'
+                      : '$found findings'}'
                 : 'Review ready',
             body: result.error == null ? what : '$what: ${result.error}',
             route: '/project/${key.project}/review/${key.id}',
@@ -663,6 +686,24 @@ class Reviews extends _$Reviews implements ReviewBackend {
     if (s == null) return null;
     final lines = (await showFile(s.root, sha, path)).split('\n');
     return lines.sublist((from - 1).clamp(0, lines.length), to.clamp(0, lines.length));
+  }
+
+  /// The file paths at a head, per review: a thread names a file by its
+  /// bare name, and the snippet needs its path.
+  final _paths = <(ReviewKey, String), Future<List<String>>>{};
+
+  /// The lines around [line] (to [end]) of the file a thread names as
+  /// [file], a path or a bare name, at [sha]. Null when no file matches.
+  Future<CodeSnippet?> snippet(ReviewKey key, String sha, String file, int line, {int? end, int around = 3}) async {
+    final s = await reviewOf(key.project, key.id);
+    if (s == null) return null;
+    final all = await (_paths[(key, sha)] ??= listFiles(s.root, sha));
+    final path = all.contains(file) ? file : all.where((x) => x.endsWith('/$file')).firstOrNull;
+    if (path == null) return null;
+    final lines = (await showFile(s.root, sha, path)).split('\n');
+    final last = end ?? line;
+    final from = (line - around).clamp(1, lines.length), to = (last + around).clamp(1, lines.length);
+    return CodeSnippet(path: path, first: from, lines: lines.sublist(from - 1, to), line: line, end: last);
   }
 
   /// What fix commit [sha] changed, against its parent.
@@ -868,3 +909,17 @@ note, hunk note or ticket check that exists. Write the notes still missing,
 then the steps that were not done (chapters, features, triage, findings),
 each over the whole diff.
 ''';
+
+/// A few lines of a file a thread names, around the line it cites.
+class CodeSnippet {
+  const CodeSnippet({required this.path, required this.first, required this.lines, required this.line, required this.end});
+
+  final String path;
+
+  /// The number of the first of [lines].
+  final int first;
+  final List<String> lines;
+
+  /// The lines cited, [line] to [end].
+  final int line, end;
+}

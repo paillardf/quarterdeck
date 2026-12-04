@@ -17,6 +17,7 @@ import '../../actions/launcher.dart';
 import '../../core/review/anchors.dart';
 import '../../core/review/diff.dart';
 import '../../core/review/publish_plan.dart';
+import '../../core/classify/time.dart';
 import '../../core/review/review.dart';
 
 import '../../state/reviews.dart';
@@ -37,6 +38,7 @@ import '../theme.dart';
 import 'file_diff.dart';
 import 'fix_diff_dialog.dart';
 import 'publish_dialog.dart';
+import 'code_refs.dart';
 import 'thread_card.dart';
 
 /// Goes to review [id] of project [project].
@@ -459,189 +461,194 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     }
     final loose = <Widget>[];
     final placed = snap == null ? const <String, Map<(String, int), List<Widget>>>{} : _placeThreads(r, snap, loose);
-    return Focus(
-      autofocus: true,
-      // S switches split view, but never while you type in a text field.
-      onKeyEvent: (_, e) {
-        if (e is! KeyDownEvent ||
-            e.logicalKey != LogicalKeyboardKey.keyS ||
-            HardwareKeyboard.instance.isMetaPressed ||
-            HardwareKeyboard.instance.isControlPressed) {
-          return KeyEventResult.ignored;
-        }
-        if (FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>() != null) return KeyEventResult.ignored;
-        setState(() => _split = !_split);
-        return KeyEventResult.handled;
-      },
-      child: Scaffold(
-        body: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Sidebar(
-              review: r,
-              projectName: ref.watch(settingsProvider).value?.projects.where((p) => p.id == widget.project).firstOrNull?.name ?? widget.project,
-              snap: snap,
-              order: order,
-              hidden: hidden,
-              mode: _mode,
-              onMode: (m) => setState(() => _mode = m),
-              onTags: (t) => ref.read(reviewsProvider.notifier).setHiddenTags(_key, t),
-              onFile: _jump,
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _TopBar(
-                    review: r,
-                    split: _split,
-                    onSplit: (v) => setState(() => _split = v),
-                    run: run,
-                    threads: openCount(r.threads),
-                    headSha: snap?.headSha,
-                    inbox: _inbox,
-                    onInbox: () => setState(() => _inbox = !_inbox),
-                    onPrepare: () => ref.read(reviewsProvider.notifier).prepare(widget.project, widget.id),
-                    onFindings: () => ref.read(reviewsProvider.notifier).prepare(widget.project, widget.id, findings: true),
-                    onResume: () => ref.read(reviewsProvider.notifier).prepare(widget.project, widget.id, resume: true),
-                    onStop: () => ref.read(reviewsProvider.notifier).stop(_key),
-                    inTerminal: inTerminal,
-                    onTerminal: () => _reviews.openInTerminal(_key),
-                    onDelete: () async {
-                      if (await deleteReview(context, ref, _key) && context.mounted) goProject(context, widget.project, const MrsPlace());
-                    },
-                    folder: ref.watch(reviewFolderProvider(_key)).value,
-                    onIde: () => _reviews.ideFolder(_key).then((f) => openInIde(f.ide, f.dir, '', null)).catchError((Object e) {
-                      if (context.mounted) showToast(context, '$e');
-                    }),
-                    onBase: r.folder == null
-                        ? null
-                        : () async {
-                            try {
-                              final choices = await _reviews.baseChoices(_key);
-                              if (!context.mounted) return;
-                              final base = await pickBranch(context, choices, r.baseRef);
-                              if (base != null && base != r.baseRef) await _reviews.setBase(_key, base);
-                            } catch (e) {
-                              if (context.mounted) showToast(context, '$e');
-                            }
-                          },
-                    onBrowser: () => openLink(
-                      Uri.parse(r.mr!.url),
-                      ref.read(settingsProvider).value?.projects.where((p) => p.id == widget.project).firstOrNull?.browserProfile ??
-                          ref.read(settingsProvider).value?.actions.browserProfile,
-                    ),
-                  ),
-                  if (fixes != null && fixes.fixes.isNotEmpty)
-                    _FixBar(fixes: fixes.fixes, uncommitted: fixes.uncommitted, pushLabel: r.mr == null ? 'Push' : 'the next send'),
-                  Expanded(
-                    child: switch (diff) {
-                      AsyncError(:final error) => Center(
-                        child: Text('$error', style: context.t.bodySmall?.copyWith(color: context.c.red)),
+    final head = snap?.headSha;
+    return CodeRefs(
+      // A thread's `file:line` opens those lines at the head the page shows.
+      load: (file, line, end) async => head == null ? null : _reviews.snippet(_key, head, file, line, end: end),
+      child: Focus(
+        autofocus: true,
+        // S switches split view, but never while you type in a text field.
+        onKeyEvent: (_, e) {
+          if (e is! KeyDownEvent ||
+              e.logicalKey != LogicalKeyboardKey.keyS ||
+              HardwareKeyboard.instance.isMetaPressed ||
+              HardwareKeyboard.instance.isControlPressed) {
+            return KeyEventResult.ignored;
+          }
+          if (FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>() != null) return KeyEventResult.ignored;
+          setState(() => _split = !_split);
+          return KeyEventResult.handled;
+        },
+        child: Scaffold(
+          body: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Sidebar(
+                review: r,
+                projectName: ref.watch(settingsProvider).value?.projects.where((p) => p.id == widget.project).firstOrNull?.name ?? widget.project,
+                snap: snap,
+                order: order,
+                hidden: hidden,
+                mode: _mode,
+                onMode: (m) => setState(() => _mode = m),
+                onTags: (t) => ref.read(reviewsProvider.notifier).setHiddenTags(_key, t),
+                onFile: _jump,
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _TopBar(
+                      review: r,
+                      split: _split,
+                      onSplit: (v) => setState(() => _split = v),
+                      run: run,
+                      threads: openCount(r.threads),
+                      headSha: snap?.headSha,
+                      inbox: _inbox,
+                      onInbox: () => setState(() => _inbox = !_inbox),
+                      onPrepare: () => ref.read(reviewsProvider.notifier).prepare(widget.project, widget.id),
+                      onFindings: () => ref.read(reviewsProvider.notifier).prepare(widget.project, widget.id, findings: true),
+                      onResume: () => ref.read(reviewsProvider.notifier).prepare(widget.project, widget.id, resume: true),
+                      onStop: () => ref.read(reviewsProvider.notifier).stop(_key),
+                      inTerminal: inTerminal,
+                      onTerminal: () => _reviews.openInTerminal(_key),
+                      onDelete: () async {
+                        if (await deleteReview(context, ref, _key) && context.mounted) goProject(context, widget.project, const MrsPlace());
+                      },
+                      folder: ref.watch(reviewFolderProvider(_key)).value,
+                      onIde: () => _reviews.ideFolder(_key).then((f) => openInIde(f.ide, f.dir, '', null)).catchError((Object e) {
+                        if (context.mounted) showToast(context, '$e');
+                      }),
+                      onBase: r.folder == null
+                          ? null
+                          : () async {
+                              try {
+                                final choices = await _reviews.baseChoices(_key);
+                                if (!context.mounted) return;
+                                final base = await pickBranch(context, choices, r.baseRef);
+                                if (base != null && base != r.baseRef) await _reviews.setBase(_key, base);
+                              } catch (e) {
+                                if (context.mounted) showToast(context, '$e');
+                              }
+                            },
+                      onBrowser: () => openLink(
+                        Uri.parse(r.mr!.url),
+                        ref.read(settingsProvider).value?.projects.where((p) => p.id == widget.project).firstOrNull?.browserProfile ??
+                            ref.read(settingsProvider).value?.actions.browserProfile,
                       ),
-                      _ when snap == null => const Center(child: CircularProgressIndicator()),
-                      _ => CustomScrollView(
-                        controller: _scroll,
-                        slivers: [
-                          SliverToBoxAdapter(
-                            child: _Overview(review: r, snap: snap, visible: visible.length, keyOf: _key, onFile: _jump),
-                          ),
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Text('ABOUT THE WHOLE CHANGE', style: context.t.labelSmall),
-                                      const SizedBox(width: 12),
-                                      Tooltip(
-                                        message: 'A comment about the whole change: scope, a missing test, the branch itself',
-                                        child: OutlinedButton.icon(
-                                          style: _compact,
-                                          onPressed: () => setState(() => _general = true),
-                                          icon: const Icon(Icons.add, size: 16),
-                                          label: const Text('General comment'),
+                    ),
+                    if (fixes != null && fixes.fixes.isNotEmpty)
+                      _FixBar(fixes: fixes.fixes, uncommitted: fixes.uncommitted, pushLabel: r.mr == null ? 'Push' : 'the next send'),
+                    Expanded(
+                      child: switch (diff) {
+                        AsyncError(:final error) => Center(
+                          child: Text('$error', style: context.t.bodySmall?.copyWith(color: context.c.red)),
+                        ),
+                        _ when snap == null => const Center(child: CircularProgressIndicator()),
+                        _ => CustomScrollView(
+                          controller: _scroll,
+                          slivers: [
+                            SliverToBoxAdapter(
+                              child: _Overview(review: r, snap: snap, visible: visible.length, keyOf: _key, onFile: _jump),
+                            ),
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Text('ABOUT THE WHOLE CHANGE', style: context.t.labelSmall),
+                                        const SizedBox(width: 12),
+                                        Tooltip(
+                                          message: 'A comment about the whole change: scope, a missing test, the branch itself',
+                                          child: OutlinedButton.icon(
+                                            style: _compact,
+                                            onPressed: () => setState(() => _general = true),
+                                            icon: const Icon(Icons.add, size: 16),
+                                            label: const Text('General comment'),
+                                          ),
+                                        ),
+                                        if (_publish(r) case final publish?) ...[const SizedBox(width: 8), publish],
+                                      ],
+                                    ),
+                                    if (_general)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 8),
+                                        child: NewThreadForm(
+                                          label: 'New comment on the whole change',
+                                          onSubmit: (body, severity, ask) async {
+                                            await _reviews.addThread(_key, body: body, severity: severity, askAgent: ask);
+                                            if (mounted) setState(() => _general = false);
+                                          },
+                                          onCancel: () => setState(() => _general = false),
                                         ),
                                       ),
-                                      if (_publish(r) case final publish?) ...[const SizedBox(width: 8), publish],
-                                    ],
-                                  ),
-                                  if (_general)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 8),
-                                      child: NewThreadForm(
-                                        label: 'New comment on the whole change',
-                                        onSubmit: (body, severity, ask) async {
-                                          await _reviews.addThread(_key, body: body, severity: severity, askAgent: ask);
-                                          if (mounted) setState(() => _general = false);
-                                        },
-                                        onCancel: () => setState(() => _general = false),
-                                      ),
-                                    ),
-                                  for (final w in loose) Padding(padding: const EdgeInsets.only(top: 8), child: w),
-                                ],
+                                    for (final w in loose) Padding(padding: const EdgeInsets.only(top: 8), child: w),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                          if (r.features.isNotEmpty)
-                            SliverToBoxAdapter(
-                              child: _Features(review: r, project: widget.project),
-                            ),
-                          for (final (i, e) in visible.indexed) ...[
-                            if (e.chapter != null && (i == 0 || visible[i - 1].chapter != e.chapter))
+                            if (r.features.isNotEmpty)
                               SliverToBoxAdapter(
-                                child: _ChapterHead(review: r, title: e.chapter!),
+                                child: _Features(review: r, project: widget.project),
                               ),
-                            // FileDiffView is a sliver: only the rows on screen are built.
-                            SliverPadding(
-                              key: _keys[e.file.path],
-                              padding: const EdgeInsets.fromLTRB(24, 0, 24, 14),
-                              sliver: _FileBlock(
-                                review: r,
-                                file: e.file,
-                                snap: snap,
-                                split: _split,
-                                keyOf: _key,
-                                below: placed[e.file.path] ?? const {},
-                                onLine: (side, line, {extend = false}) => _onLine(e.file.path, side, line, extend: extend),
-                                selected: _pick?.path == e.file.path ? (side: _pick!.side, from: _pick!.from, to: _pick!.to) : null,
-                                reveal: _reveal?.path == e.file.path
-                                    ? (side: _reveal!.side, line: _reveal!.line, card: ValueKey(_reveal!.id), seq: _reveal!.seq)
-                                    : null,
+                            for (final (i, e) in visible.indexed) ...[
+                              if (e.chapter != null && (i == 0 || visible[i - 1].chapter != e.chapter))
+                                SliverToBoxAdapter(
+                                  child: _ChapterHead(review: r, title: e.chapter!),
+                                ),
+                              // FileDiffView is a sliver: only the rows on screen are built.
+                              SliverPadding(
+                                key: _keys[e.file.path],
+                                padding: const EdgeInsets.fromLTRB(24, 0, 24, 14),
+                                sliver: _FileBlock(
+                                  review: r,
+                                  file: e.file,
+                                  snap: snap,
+                                  split: _split,
+                                  keyOf: _key,
+                                  below: placed[e.file.path] ?? const {},
+                                  onLine: (side, line, {extend = false}) => _onLine(e.file.path, side, line, extend: extend),
+                                  selected: _pick?.path == e.file.path ? (side: _pick!.side, from: _pick!.from, to: _pick!.to) : null,
+                                  reveal: _reveal?.path == e.file.path
+                                      ? (side: _reveal!.side, line: _reveal!.line, card: ValueKey(_reveal!.id), seq: _reveal!.seq)
+                                      : null,
+                                ),
                               ),
-                            ),
+                            ],
+                            const SliverToBoxAdapter(child: SizedBox(height: 80)),
                           ],
-                          const SliverToBoxAdapter(child: SizedBox(height: 80)),
-                        ],
-                      ),
-                    },
+                        ),
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              if (_inbox)
+                Container(
+                  width: 360,
+                  decoration: BoxDecoration(
+                    border: Border(left: BorderSide(color: context.c.sep)),
                   ),
-                ],
-              ),
-            ),
-            if (_inbox)
-              Container(
-                width: 360,
-                decoration: BoxDecoration(
-                  border: Border(left: BorderSide(color: context.c.sep)),
+                  child: ThreadInbox(
+                    threads: r.threads,
+                    fixes: _fixes,
+                    onShowFix: _showFix,
+                    onOpen: _openThread,
+                    onClose: () => setState(() => _inbox = false),
+                    publish: _publish(r),
+                    canPost: r.mr != null,
+                    own: r.own,
+                    locked: _locked,
+                    // Fixes go on a branch that is yours.
+                    onFixAll: r.own || r.local ? (ids) => _reviews.fixAll(_key, ids) : null,
+                  ),
                 ),
-                child: ThreadInbox(
-                  threads: r.threads,
-                  fixes: _fixes,
-                  onShowFix: _showFix,
-                  onOpen: _openThread,
-                  onClose: () => setState(() => _inbox = false),
-                  publish: _publish(r),
-                  canPost: r.mr != null,
-                  own: r.own,
-                  locked: _locked,
-                  // Fixes go on a branch that is yours.
-                  onFixAll: r.own || r.local ? (ids) => _reviews.fixAll(_key, ids) : null,
-                ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -835,22 +842,19 @@ class _TopBar extends StatelessWidget {
     final published = review.rounds.where((r) => r.publishedAt != null).lastOrNull;
     final next = published != null && headSha != null && headSha != published.headSha ? published.number + 1 : null;
     final res = run?.result;
-    final String? status;
+    final last = review.lastSession;
+    String? status, summary;
     if (inTerminal) {
       status = 'The Claude session of this review is open in a terminal. Deck asks Claude nothing here until you close that tab.';
-    } else if (run == null) {
-      status = null;
-    } else if (res == null) {
+    } else if (running) {
       status = [run!.progress('steps', DateTime.now()), 'Claude is working on the review: ${run!.step}'].whereType<String>().join(' · ');
-    } else if (res.error != null) {
-      status = 'The review session stopped: ${res.error}';
+    } else if (last != null) {
+      status = lastSessionStatus(last, DateTime.now());
+      if (last.error == null && last.summary.isNotEmpty) summary = last.summary;
+    } else if (res?.error != null) {
+      status = 'The review session stopped: ${res!.error}';
     } else {
-      status =
-          '${switch (run!.kind) {
-            'answer' => 'Answered',
-            'feedback' => 'Wrote your replies',
-            _ => 'Prepared',
-          }} in ${res.seconds < 60 ? '${res.seconds} s' : '${(res.seconds / 60).round()} min'} for \$${res.costUsd.toStringAsFixed(2)}.';
+      status = null;
     }
     return Material(
       color: c.bg,
@@ -1018,10 +1022,27 @@ class _TopBar extends StatelessWidget {
                       child: SizedBox.square(dimension: 12, child: CircularProgressIndicator(strokeWidth: 2)),
                     ),
                   Expanded(
-                    child: Text(status, style: context.t.bodySmall, overflow: TextOverflow.ellipsis),
+                    child: Text(
+                      status,
+                      style: context.t.bodySmall?.copyWith(color: last?.error != null && !running ? c.red : null),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),
+              if (summary != null) ...[
+                const SizedBox(height: 2),
+                Tooltip(
+                  message: summary,
+                  waitDuration: const Duration(milliseconds: 400),
+                  child: Text(
+                    summary,
+                    style: context.t.bodySmall?.copyWith(color: c.label2),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
             ],
           ],
         ),
@@ -1699,4 +1720,25 @@ class _Stat extends StatelessWidget {
       Text(label, style: context.t.bodySmall),
     ],
   );
+}
+
+/// The line the page shows for the last session: what it did, when, what it
+/// cost, and for a hunt how many findings, none included.
+String lastSessionStatus(LastSession s, DateTime now) {
+  final when = ago(DateTime.tryParse(s.at), now);
+  if (s.error != null) return 'The last review session failed $when: ${s.error}';
+  final took = s.seconds < 60 ? '${s.seconds} s' : '${(s.seconds / 60).round()} min';
+  final did = switch (s.kind) {
+    'answer' => 'Answered',
+    'feedback' => 'Wrote your replies',
+    _ => 'Prepared',
+  };
+  final found = !s.hunted
+      ? ''
+      : s.findings == 0
+      ? ' No findings: Claude found nothing to raise.'
+      : s.findings == 1
+      ? ' 1 finding.'
+      : ' ${s.findings} findings.';
+  return '$did $when in $took for \$${s.costUsd.toStringAsFixed(2)}.$found';
 }

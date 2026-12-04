@@ -260,6 +260,7 @@ _Review _$ReviewFromJson(Map<String, dynamic> json) => _Review(
   rounds: (json['rounds'] as List<dynamic>?)?.map((e) => Round.fromJson(e as Map<String, dynamic>)).toList() ?? const [],
   queuedFixes: (json['queuedFixes'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [],
   sessionId: json['sessionId'] as String?,
+  lastSession: json['lastSession'] == null ? null : LastSession.fromJson(json['lastSession'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$ReviewToJson(_Review instance) => <String, dynamic>{
@@ -286,4 +287,27 @@ Map<String, dynamic> _$ReviewToJson(_Review instance) => <String, dynamic>{
   'rounds': instance.rounds.map((e) => e.toJson()).toList(),
   'queuedFixes': instance.queuedFixes,
   'sessionId': ?instance.sessionId,
+  'lastSession': ?instance.lastSession?.toJson(),
+};
+
+_LastSession _$LastSessionFromJson(Map<String, dynamic> json) => _LastSession(
+  kind: json['kind'] as String,
+  at: json['at'] as String,
+  seconds: (json['seconds'] as num?)?.toInt() ?? 0,
+  costUsd: (json['costUsd'] as num?)?.toDouble() ?? 0,
+  error: json['error'] as String?,
+  hunted: json['hunted'] as bool? ?? false,
+  findings: (json['findings'] as num?)?.toInt() ?? 0,
+  summary: json['summary'] as String? ?? '',
+);
+
+Map<String, dynamic> _$LastSessionToJson(_LastSession instance) => <String, dynamic>{
+  'kind': instance.kind,
+  'at': instance.at,
+  'seconds': instance.seconds,
+  'costUsd': instance.costUsd,
+  'error': ?instance.error,
+  'hunted': instance.hunted,
+  'findings': instance.findings,
+  'summary': instance.summary,
 };

@@ -184,7 +184,7 @@ void main() {
   testWidgets('the answer comes before the chat, and the box to write in is last', (t) async {
     // An undecided talk with Claude starts open, its box under it.
     await pump(t, threads['t1']!);
-    final answer = t.getTopLeft(find.textContaining('not in a transaction')).dy;
+    final answer = t.getTopLeft(find.textContaining('leaves a slot with no beds', findRichText: true)).dy;
     final talk = t.getTopLeft(find.textContaining('Is a crash between')).dy;
     final box = t.getTopLeft(find.byType(TextField)).dy;
     expect(answer, lessThan(talk));

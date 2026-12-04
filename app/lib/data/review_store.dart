@@ -372,6 +372,8 @@ class ReviewService {
 
   Future<void> setSessionId(String id) => _save(review.copyWith(sessionId: id));
 
+  Future<void> setLastSession(LastSession s) => _save(review.copyWith(lastSession: s));
+
   // ---- threads (Skim's review.ts, ADR-0005) --------------------------------
 
   static String _now() => DateTime.now().toUtc().toIso8601String();

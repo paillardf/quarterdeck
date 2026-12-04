@@ -111,6 +111,15 @@ Review sampleReview() {
     ],
     viewed: const {'lib/garden/units.dart': sampleHead},
     threads: sampleThreads(snap),
+    lastSession: LastSession(
+      kind: 'prepare',
+      at: DateTime.now().toUtc().subtract(const Duration(minutes: 12)).toIso8601String(),
+      seconds: 260,
+      costUsd: 0.84,
+      hunted: true,
+      findings: 3,
+      summary: 'The watering service now reads the forecast before it waters, and skips a slot when rain is expected. Read the forecast cache hardest: a stale forecast skips watering on a dry day.',
+    ),
   );
 }
 
@@ -137,7 +146,10 @@ List<Thread> sampleThreads(DiffSnapshot snap) {
       answer: m(
         'm1',
         'agent',
-        'The two deletes are not in a transaction: a crash between them leaves a slot with no beds, and `byId` still returns it.',
+        'issue: **A crash between the two deletes leaves a slot with no beds.**\n\n'
+            '- `remove` awaits the first delete, so an app kill in between keeps the slot row.\n'
+            '- `byId` (schedule_repository.dart:41) still returns that slot, and the plant page shows it empty.\n'
+            '- **Fix:** run both deletes in one `db.transaction`.',
         suggestion: "  Future<void> remove(int id) => db.transaction((tx) async {\n    await tx.delete('slot_beds', where: 'slot_id = ?', whereArgs: [id]);\n    await tx.delete('slots', where: 'id = ?', whereArgs: [id]);\n  });",
         createdAt: later,
       ),

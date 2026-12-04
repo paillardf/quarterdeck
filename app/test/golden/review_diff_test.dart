@@ -10,6 +10,8 @@ import 'package:deck/dev/review_fixtures.dart';
 import 'package:deck/dev/review_samples.dart';
 import 'package:deck/core/review/publish_plan.dart';
 import 'package:deck/core/review/review.dart';
+import 'package:deck/state/reviews.dart' show CodeSnippet;
+import 'package:deck/ui/review/code_refs.dart';
 import 'package:deck/ui/review/file_diff.dart';
 import 'package:deck/ui/review/publish_dialog.dart';
 import 'package:deck/ui/review/thread_card.dart';
@@ -186,6 +188,47 @@ void main() {
         // An undecided talk with Claude starts open, with the box to Claude.
         expect(find.text('Show the chat (2)'), findsNothing);
         expect(find.text('Ask Claude…'), findsNothing);
+      },
+    ),
+  );
+  testWidgets(
+    'a file a thread cites, opened under it',
+    (t) => shot(
+      t,
+      'review_thread_code',
+      CodeRefs(
+        load: (file, line, end) async => const CodeSnippet(
+          path: 'lib/garden/schedule_repository.dart',
+          first: 38,
+          line: 41,
+          end: 41,
+          lines: [
+            '  }',
+            '',
+            '  /// The slot with this id, with its beds.',
+            '  Future<Slot?> byId(int id) async {',
+            "    final rows = await db.query('slots', where: 'id = ?', whereArgs: [id]);",
+            '    return rows.isEmpty ? null : Slot.fromRow(rows.first);',
+            '  }',
+          ],
+        ),
+        child: ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            ThreadCard(
+              thread: sampleThreads(sampleReviewDiff()).firstWhere((x) => x.id == 't1'),
+              onAsk: (_) async {},
+              onAnswer: (_) async {},
+              onState: (_) async {},
+              onDecide: (_) async {},
+            ),
+          ],
+        ),
+      ),
+      size: const Size(900, 700),
+      go: (t) async {
+        await t.tap(find.text('schedule_repository.dart:41'));
+        await t.pumpAndSettle();
       },
     ),
   );

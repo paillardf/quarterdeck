@@ -205,13 +205,14 @@ Future<ClaudeRun> runSession({
     sessionId: session,
     costUsd: max(0.0, w.totals.cost - before.cost),
     error: error,
+    text: failed ? null : result?['result'] as String?,
   );
   // Always run: it also clears what the caller waits on. Its error counts
   // only when the session itself ended well.
   final checked = check == null ? null : await check(run);
   if (error == null && checked != null) {
     error = checked;
-    run = ClaudeRun(at: at, providers: providers, seconds: run.seconds, sessionId: session, costUsd: run.costUsd, error: error);
+    run = ClaudeRun(at: at, providers: providers, seconds: run.seconds, sessionId: session, costUsd: run.costUsd, error: error, text: run.text);
   }
   final outcome = stopped
       ? RunOutcome.stopped

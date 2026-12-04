@@ -14,6 +14,7 @@ import '../../core/review/publish_plan.dart';
 import '../../core/review/review.dart';
 import '../severity.dart';
 import '../common.dart';
+import 'code_refs.dart';
 import '../parts.dart';
 import '../theme.dart';
 
@@ -182,6 +183,7 @@ class _MessageView extends StatelessWidget {
               ],
             ),
             deckMarkdown(context, m.body),
+            CodeRefChips(text: m.body),
             if (m.suggestion case final s? when s.isNotEmpty) _suggestion(context, s),
           ],
         ),
@@ -201,6 +203,7 @@ class _MessageView extends StatelessWidget {
             style: context.t.labelSmall!.copyWith(color: color, fontWeight: FontWeight.w600, fontSize: 10, letterSpacing: .4),
           ),
           deckMarkdown(context, m.body, color: c.label2),
+          CodeRefChips(text: m.body),
           if (m.suggestion case final s? when s.isNotEmpty) _suggestion(context, s),
         ],
       ),
@@ -341,6 +344,7 @@ class _AnswerBoxState extends State<_AnswerBox> with _Busy {
             ),
           ] else if (a != null) ...[
             deckMarkdown(context, a.body),
+            CodeRefChips(text: a.body),
             if (a.suggestion case final s? when s.isNotEmpty) _suggestion(context, s),
           ],
           if (error != null) Text(error!, style: context.t.bodySmall!.copyWith(color: c.red)),
@@ -912,8 +916,14 @@ String _when(DateTime at) => '${shortDate(at)} ${clockTime(at)}';
 /// The "**@name**" line a forge comment pulled into Deck starts with.
 final _byline = RegExp(r'^\*\*@([\w.-]+)\*\*\s*');
 
-/// Markdown as one line of plain text, for a preview.
-String _plain(String md) => md.replaceAll(RegExp(r'[*`#>]|\[|\]\([^)]*\)'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+/// Markdown as one line of plain text, for a preview: its first paragraph,
+/// the claim of a finding. The label it opens with ("issue:") goes: the
+/// severity chip says it.
+String _plain(String md) =>
+    md.trim().split(RegExp(r'\n\s*\n')).first.replaceFirst(_label, '').replaceAll(RegExp(r'[*`#>]|\[|\]\([^)]*\)'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+
+/// A Conventional Comments label: "issue:", "nitpick (non-blocking):".
+final _label = RegExp(r'^\s*(issue|suggestion|nitpick|question|praise|todo|chore|note|thought)(\s*\([^)]*\))?:\s*', caseSensitive: false);
 
 /// File name and line: the folder is what gets cut in a narrow panel.
 String _shortAnchor(Thread t) {

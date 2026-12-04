@@ -302,9 +302,40 @@ abstract class Review with _$Review {
     /// The last Claude session on this review: answering a thread resumes
     /// it, so the diff it read is still in its context.
     String? sessionId,
+
+    /// How the last background session on this review ended, so the page
+    /// still says it after a restart.
+    LastSession? lastSession,
   }) = _Review;
 
   factory Review.fromJson(Map<String, Object?> json) => _$ReviewFromJson(json);
+}
+
+/// How a background session on a review ended: a page that says "no
+/// findings" tells a clean change from a session that failed.
+@freezed
+abstract class LastSession with _$LastSession {
+  const factory LastSession({
+    /// prepare, answer or feedback, as the run's kind.
+    required String kind,
+
+    /// When it ended, ISO 8601.
+    required String at,
+    @Default(0) int seconds,
+    @Default(0) double costUsd,
+    String? error,
+
+    /// It looked for issues: [findings] then means something, 0 included.
+    @Default(false) bool hunted,
+
+    /// Threads Claude opened in that session.
+    @Default(0) int findings,
+
+    /// Its closing words.
+    @Default('') String summary,
+  }) = _LastSession;
+
+  factory LastSession.fromJson(Map<String, Object?> json) => _$LastSessionFromJson(json);
 }
 
 /// On the forge: written there, or posted by a publish.

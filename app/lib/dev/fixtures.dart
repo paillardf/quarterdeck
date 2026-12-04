@@ -13,6 +13,7 @@ import 'package:deck/core/models/overview.dart';
 import 'package:deck/core/models/records.dart';
 import 'package:deck/core/models/session_progress.dart';
 import 'package:deck/core/models/snapshot.dart';
+import 'package:deck/core/review/review.dart' show LastSession;
 import 'package:deck/data/deck_home.dart';
 import 'package:deck/mcp/http_host.dart';
 import 'package:deck/state/activity.dart';
@@ -132,7 +133,21 @@ List<Override> overrides(DeckConfig cfg, BoardState board, {EventRecord? ringing
   // A local branch with no merge request: the review shows Push, not Publish.
   reviewProvider.overrideWith(
     (ref, key) async => key.id.startsWith('local-')
-        ? sampleReview().copyWith(id: key.id, mr: null, local: true, headRef: 'feat/VPN-310-split-tunnel', folder: '/Users/sam/work/vpn-ios')
+        ? sampleReview().copyWith(
+            id: key.id,
+            mr: null,
+            local: true,
+            headRef: 'feat/VPN-310-split-tunnel',
+            folder: '/Users/sam/work/vpn-ios',
+            lastSession: LastSession(
+              kind: 'prepare',
+              at: DateTime.now().toUtc().subtract(const Duration(minutes: 3)).toIso8601String(),
+              seconds: 95,
+              costUsd: 0.31,
+              hunted: true,
+              summary: 'Split tunneling now routes the listed apps outside the VPN. Nothing to raise.',
+            ),
+          )
         : sampleReview(),
   ),
   reviewDiffProvider.overrideWith((ref, key) async => sampleReviewDiff()),

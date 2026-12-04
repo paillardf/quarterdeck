@@ -338,6 +338,10 @@ Future<String> gitDiff(String root, String base, String head, {bool colorMoved =
 
 Future<String> showFile(String root, String sha, String path) => _git(root, ['show', '${assertSafeRef(sha)}:${assertSafePath(path)}']);
 
+/// Every file path in the tree of [sha].
+Future<List<String>> listFiles(String root, String sha) async =>
+    (await _git(root, ['ls-tree', '-r', '--name-only', assertSafeRef(sha)])).split('\n').where((l) => l.isNotEmpty).toList();
+
 final _attrLine = RegExp(r'^(.*): (linguist-generated|gitlab-generated): (.*)$');
 
 /// Paths .gitattributes marks linguist-generated or gitlab-generated.

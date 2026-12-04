@@ -23,6 +23,11 @@ finds no runs, say so and ask the user to turn it on, then come back later.
   of each run, 30 days.
 - **Reported issues** `~/.deck/cache/runs/issues.jsonl`: what sessions said
   got in their way (`deck_report_issue`), with run, project, review and ledger id.
+- **Review threads** `~/.deck/state/reviews/<project>/<id>.json`: every
+  finding Claude wrote, the user's accept or reject (`decision`), the
+  follow-ups they asked (`Example?`, `More context?`, `Possible fix?`,
+  `Shorter.` or their own words) and the last session of each review
+  (`lastSession`: findings written, error). Kept whatever the run log setting.
 - **Transcripts** `~/.claude/projects/<folder>/<session>.jsonl`: workers run in
   `~/.deck/cache/worker`, map and review sessions in the project folder (the
   ledger line has `dir` and `sessionId`). Summary, facts and rule advice keep
@@ -40,6 +45,9 @@ finds no runs, say so and ask the user to turn it on, then come back later.
    p50/p90, cost, tool calls, tool errors grouped by text, tool latency, the
    issues, the runs worth reading (`toRead`), and `previous` (the last digest)
    for the trend. It saves itself to `~/.deck/cache/insights/<date>.json`.
+   Then `python3 .claude/skills/deck-insights/scripts/reviews.py --days 30`:
+   per severity, the findings, accept and reject rates, comment length and
+   follow-up rate, with samples of the rejected and asked-about comments.
 2. **Read the evidence.** Do not report from numbers alone. For the top error
    groups and the `toRead` runs, open the transcript or raw log (with
    `grep`/`sed -n` on the relevant lines, they are large) and find what the
@@ -53,6 +61,13 @@ finds no runs, say so and ask the user to turn it on, then come back later.
      MCP server drops the call). Name the file and what to change.
    - **Prompt**: the session misread or guessed. Quote the instruction and give
      the new wording.
+   - **Review quality**: a severity rejected more than a third of the time,
+     or asked about more than a quarter of the time. Read the samples (open
+     the review JSON for the whole comment and its talk) and say what they
+     share: a kind of finding the user never wants (a rule to drop it in
+     `review_task.dart`), a missing step a follow-up always asks for (a rule
+     to put it in the comment), comments too long (`Shorter.`). Skim's
+     `skim-review` skill has the same rules: say it needs the same change.
    - **Speed / cost**: too many calls, a slow tool, a bigger model than needed,
      tool search on every run, a task that a CLI call could do with 0 tokens
      (see the "less AI work" principle in `deck-provider`).
@@ -61,6 +76,8 @@ finds no runs, say so and ask the user to turn it on, then come back later.
 5. **Report** in chat, in this order, short:
    - One line: runs, failure rate, cost, and the trend against `previous`.
    - A table per kind: runs, failed, p50/p90 time, cost.
+   - A table per finding severity: findings, accepted, rejected, follow-up
+     rate, median words.
    - Top findings, most impact first (runs affected × cost of each failure):
      what, evidence (counts plus one example with the transcript path), the
      fix. At most 8.

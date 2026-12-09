@@ -387,14 +387,11 @@ in mind and try to prove it wrong from the code (a guard elsewhere, a caller
 that never passes that value, a type that rules it out). Keep the ones that
 survive, and every `must-fix` you still believe.
 
-Then choose what goes out. The reviewer reads every thread, so a few sharp
-ones beat a complete list:
+Then write every finding you still believe, each in its own thread, on its
+own lines, with no cap on their number. Never gather findings in one thread
+or in a thread on the whole change: the reviewer accepts or rejects each one
+alone.
 
-- **One cause, one thread.** When several lines or files go wrong for the
-  same reason, open one thread on the first and list the other places as
-  bullets in it. A thread on the whole change never repeats line threads.
-- **Eight threads at most**, the worst first. Past eight, gather the rest in
-  one `nit` on the whole change, one bullet each.
 - **A `question` only when its answer would change the code.** When the
   repository, the ticket or the history can answer it, look it up, then drop
   it or make it a finding.

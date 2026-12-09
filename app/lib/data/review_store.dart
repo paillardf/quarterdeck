@@ -35,6 +35,15 @@ class FixBuriedError extends ReviewError {
   FixBuriedError(super.message);
 }
 
+/// A fix made on an older head that no longer applies: the fixes accepted
+/// since changed the same lines. Claude makes it again on the branch.
+class FixConflictError extends ReviewError {
+  FixConflictError(super.message, {required this.threadId, required this.fix});
+
+  final String threadId;
+  final String fix;
+}
+
 typedef Json = Map<String, Object?>;
 
 class ReviewStore {
@@ -545,18 +554,35 @@ class ReviewService {
   /// Not on the branch, or undone there by a revert.
   static bool _needsPick(String? status) => status == 'pending' || status == 'gone' || status == 'dropped' || status == 'queued';
 
-  /// Puts every fix accepted while Claude worked on the branch.
-  Future<void> applyQueued() async {
+  /// Puts every fix accepted while Claude worked on the branch. Returns the
+  /// ones that no longer apply there, which stay off it, undecided.
+  Future<List<FixConflictError>> applyQueued() async {
+    final conflicts = <FixConflictError>[];
     for (final id in [...review.queuedFixes]) {
       await _save(review.copyWith(queuedFixes: [...review.queuedFixes.where((x) => x != id)]));
       final t = review.threads.where((t) => t.id == id).firstOrNull;
       if (t == null) continue;
       if (t.decision != 'accept' || t.fix == null || t.fix == 'uncommitted') continue;
       if (!_needsPick((await fixStatuses())[id]?.state)) continue;
-      final picked = await _locked(() => _pick(t, t.fix!));
-      await _put(thread(id).copyWith(fix: picked.fix, fixRevert: picked.fixRevert, answer: picked.answer, updatedAt: _now()));
+      try {
+        final picked = await _locked(() => _pick(t, t.fix!));
+        await _put(thread(id).copyWith(fix: picked.fix, fixRevert: picked.fixRevert, answer: picked.answer, updatedAt: _now()));
+      } on FixConflictError catch (e) {
+        await _put(thread(id).copyWith(decision: null, updatedAt: _now()));
+        conflicts.add(e);
+      }
     }
+    return conflicts;
   }
+
+  /// Asks Claude to make the fix of [e] again on the branch as it is now.
+  Future<Thread> redoFix(FixConflictError e) => reply(
+    e.threadId,
+    body:
+        '$fixNow\n\nYour fix ${e.fix.substring(0, 8)} no longer applies on ${review.headRef}: the fixes accepted since changed the same lines. '
+        'Make it again on ${review.headRef} as it is now, keeping what those fixes did.',
+    author: 'user',
+  );
 
   /// One write at a time on a branch, whichever review or call asks: an
   /// Accept's cherry pick and a mark_fixed never interleave.
@@ -588,6 +614,13 @@ class ReviewService {
       final answer = t.answer?.copyWith(body: _resha(t.answer!.body, fix, now));
       return t.copyWith(fix: now, fixRevert: null, answer: answer);
     } on ProcessException catch (e) {
+      if (e.message.contains('could not apply')) {
+        throw FixConflictError(
+          'The fix ${fix.substring(0, 8)} no longer applies on ${review.headRef}: the fixes accepted since changed the same lines.',
+          threadId: t.id,
+          fix: fix,
+        );
+      }
       throw ReviewError('The fix ${fix.substring(0, 8)} does not go on ${review.headRef}: ${e.message}');
     }
   }

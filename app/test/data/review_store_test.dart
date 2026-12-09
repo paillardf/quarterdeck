@@ -487,6 +487,30 @@ void main() {
       await expectLater(s.setDecision(t.id, 'reject', defer: true), refused('Claude is changing'));
     });
 
+    test('two fixes on the same lines: the second no longer applies, Claude is asked to make it again', () async {
+      final a = await finding(), b = await finding(3);
+      final first = await commit('a.txt', 'one\n');
+      await s.markFixed(a.id, body: 'Fixed.', commit: first);
+      final second = await commit('a.txt', 'two\n');
+      await s.markFixed(b.id, body: 'Fixed.', commit: second);
+      await s.setDecision(a.id, 'accept');
+      final conflict = await s.setDecision(b.id, 'accept').then<FixConflictError?>((_) => null, onError: (Object e) => e as FixConflictError);
+      expect(conflict!.threadId, b.id);
+      expect(await revParse(root, 'HEAD'), first, reason: 'the branch stays as it was');
+      expect(Directory(p.join(root, '.git', 'sequencer')).existsSync(), isFalse, reason: 'no cherry pick left half done');
+      await s.redoFix(conflict);
+      expect(s.thread(b.id).waiting, isTrue);
+      expect(s.thread(b.id).decision, isNull);
+      expect(s.thread(b.id).messages.last.body, startsWith('$fixNow\n\nYour fix ${second.substring(0, 8)} no longer applies'));
+
+      // Accepted while Claude worked: the queue reports it, undecided.
+      await s.setDecision(b.id, 'accept', defer: true);
+      final queued = await s.applyQueued();
+      expect(queued.map((e) => e.threadId), [b.id]);
+      expect(s.thread(b.id).decision, isNull);
+      expect(await revParse(root, 'HEAD'), first);
+    });
+
     test('a queued fix outlives a restart of Deck', () async {
       final t = await finding();
       final fix = await commit('a.txt', 'a\n');

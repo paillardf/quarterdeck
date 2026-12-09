@@ -255,7 +255,7 @@ class Reviews extends _$Reviews implements ReviewBackend {
     try {
       final s = await _service(key);
       if (_onBranch(key)) throw ReviewError('Claude is working on this review. Push when it is done.');
-      await s.applyQueued();
+      await _queued(key, s);
       await s.pushFixes(await shellEnvironment());
     } finally {
       reviewChanged(key.project, key.id);
@@ -777,8 +777,14 @@ class Reviews extends _$Reviews implements ReviewBackend {
     final busy = _onBranch(key);
     final decline = decision == 'reject' && s.review.own && s.thread(threadId).remoteId != null;
     if (decline) _free(key);
-    await s.setDecision(threadId, decision, defer: busy, revert: revert);
-    if (!busy) await s.applyQueued();
+    try {
+      await s.setDecision(threadId, decision, defer: busy, revert: revert);
+    } on FixConflictError catch (e) {
+      if (inTerminal(key)) rethrow;
+      await _redo(key, s, [e]);
+      return;
+    }
+    if (!busy) await _queued(key, s);
     if (decline) await s.decline(threadId);
     reviewChanged(key.project, key.id);
     if (decline) unawaited(answer(key));
@@ -793,7 +799,7 @@ class Reviews extends _$Reviews implements ReviewBackend {
   Future<void> _applyQueued(ReviewKey key, ReviewService? s) async {
     if (s == null || _onBranch(key)) return;
     try {
-      await s.applyQueued();
+      await _queued(key, s);
     } on ReviewError catch (e) {
       ref
           .read(noticesProvider.notifier)
@@ -806,6 +812,32 @@ class Reviews extends _$Reviews implements ReviewBackend {
             toast: true,
           );
     }
+  }
+
+  /// Puts the queued fixes on the branch. The ones that no longer apply
+  /// there go back to Claude, to be made again.
+  Future<void> _queued(ReviewKey key, ReviewService s) async {
+    final conflicts = await s.applyQueued();
+    if (conflicts.isNotEmpty) await _redo(key, s, conflicts);
+  }
+
+  /// Fixes made on an older head that no longer apply: Claude makes them
+  /// again on the branch as it is now, and you accept the new ones.
+  Future<void> _redo(ReviewKey key, ReviewService s, List<FixConflictError> conflicts) async {
+    for (final e in conflicts) {
+      await s.redoFix(e);
+    }
+    reviewChanged(key.project, key.id);
+    ref
+        .read(noticesProvider.notifier)
+        .add(
+          NoticeKind.session,
+          conflicts.length == 1 ? 'Claude is making a fix again' : 'Claude is making ${conflicts.length} fixes again',
+          body: '${conflicts.map((e) => e.message).join('\n')} Accept the new fix once it is there.',
+          route: '/project/${key.project}/review/${key.id}',
+          toast: true,
+        );
+    unawaited(answer(key));
   }
 
   /// Your own edit of what goes out. Empty: nothing goes out.
@@ -855,7 +887,7 @@ class Reviews extends _$Reviews implements ReviewBackend {
       final s = await _service(key);
       mr = s.review.mr;
       if (_onBranch(key)) throw ReviewError('Claude is working on this review. Publish when it is done.');
-      await s.applyQueued();
+      await _queued(key, s);
       final push = (await s.fixStatuses()).values.any((f) => f.state == 'local');
       if (push) await s.pushFixes(await shellEnvironment());
       final wait = push ? const Duration(seconds: 30) : Duration.zero;

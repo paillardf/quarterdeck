@@ -418,8 +418,11 @@ It has to stand on its own, and be read in a glance. Markdown, in this shape:
    `must-fix`, `suggestion:`, `nitpick:` for a `nit`, `question:`. Someone
    skimming reads only this line.
 2. **Then two to four bullets**, one fact each, 20 words at most, with the
-   `file:line` of what lies outside the anchored lines:
-   - how it gets there, step by step from the trigger to the wrong result;
+   `file:line` of what lies outside the anchored lines. Every bullet opens
+   with its name in bold, so the reader sees what each one is for. Use
+   these names, each at most once, in this order:
+   - `**How:**` how it gets there, from the trigger to the wrong result
+     (`a → b → c` when it takes several steps);
    - `**Before this change:** … **Now:** …` when the change made it worse;
    - `**Proof:**` on a `must-fix`: the smallest failing case (the input or
      the steps, then the wrong result), or what you checked (the guard you
@@ -453,7 +456,7 @@ anchored hunk. If they would have to ask "why?", "how does it get there?" or
   ```
   issue: **After granting the camera permission in Settings, the error view stays until the page is reopened.**
 
-  - Coming back fires `resumed` (page.dart:120), but only `initState` sets `_permissionDenied` (page.dart:64).
+  - **How:** coming back fires `resumed` (page.dart:120), but only `initState` sets `_permissionDenied` (page.dart:64).
   - **Proof:** deny, grant it in Settings, return to the app: the error view stays.
   - **Fix:** check the permission again in the `resumed` handler.
   ```
@@ -505,16 +508,17 @@ message is the user's:
   says why the code stays as it is, from the code and the talk: **two lines
   maximum**, plain and friendly, no apology. It goes out as it is.
 - **`Example?`** `reply` with the smallest case that goes wrong, as
-  bullets: the input or each step, then the wrong result. **Five bullets
-  maximum**, code included. For a point you could not settle, the case you
+  bullets named `**Setup:**`, `**Then:**` (one per step) and `**Result:**`
+  (the wrong result). **Five bullets maximum**, code included. For a point you could not settle, the case you
   could not settle.
-- **`More context?`** `reply` with what the answer left out, as bullets:
-  why it matters, and each step from the trigger to the wrong result with
-  its `file:line`. **Five bullets maximum**. When the answer itself lacked a
+- **`More context?`** `reply` with what the answer left out, as bullets
+  named `**Why it matters:**` and `**How:**` (one per step from the trigger
+  to the wrong result, with its `file:line`). **Five bullets maximum**. When the answer itself lacked a
   step a cold reader needs, also `set_answer` with it added.
 - **`Possible fix?`** `reply` with the concrete change, **three bullets
-  maximum**: which lines change and how, and what it costs, named rather than
-  counted. Go further than the direction the answer already gives. Attach a
+  maximum**, named `**Change:**` (which lines change and how), `**Also:**`
+  (what else follows, if anything) and `**Cost:**` (what it costs, named
+  rather than counted). Go further than the direction the answer already gives. Attach a
   `suggestion` only when it is a complete, compiling replacement of the
   anchored lines.
 - **`Shorter.`** `set_answer` with the same point in fewer words.
@@ -529,8 +533,9 @@ it into account.
 ## Writing style
 
 Plain English, short sentences, no dashes mid sentence. Cite `file:line`.
-Bullets, one fact each, rather than paragraphs. No number you did not read
-or count. In the talk: never restate what the user already read, answer and
+Bullets, one fact each, each opening with its name in bold (`**How:**`,
+`**Fix:**`…), rather than paragraphs. No number you did not read or count.
+In the talk: never restate what the user already read, answer and
 stop. In an answer: written to ${own ? 'the reviewer, first person, no greeting' : 'the author, in the shape of a finding (a labelled bold claim, then bullets)'}, as
 short as the point allows. A `suggestion` only when it is a complete, compiling
 replacement of the anchored lines: it reaches the merge request as an Apply

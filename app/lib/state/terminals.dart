@@ -356,7 +356,7 @@ class Terminals extends _$Terminals {
     final env = await shellEnvironment();
     final id = ++_nextId;
     final run = await withHooks(line);
-    final terminal = Terminal(maxLines: 10000);
+    final terminal = Terminal(maxLines: 5000);
     final pty = await Pty.spawn(
       PtySpawnOptions(
         executable: Platform.isWindows ? 'cmd.exe' : env['SHELL'] ?? '/bin/zsh',

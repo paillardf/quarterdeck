@@ -19,6 +19,7 @@ void main() {
                   id: 1,
                   info: const TermInfo(title: '!952', action: 'Claude', detail: 'Paywall'),
                   session: null,
+                  project: null,
                   dir: '/tmp',
                   exited: false,
                   waiting: waiting,
@@ -48,7 +49,16 @@ void main() {
           body: TerminalTabStrip(
             tabs: [
               for (final (i, key) in [(1, 'review:vpn-ios/412'), (2, null)].indexed)
-                (id: key.$1, info: TermInfo(title: 'tab$i', cardKey: key.$2), session: null, dir: '/tmp', exited: false, waiting: false, working: false),
+                (
+                  id: key.$1,
+                  info: TermInfo(title: 'tab$i', cardKey: key.$2),
+                  session: null,
+                  project: null,
+                  dir: '/tmp',
+                  exited: false,
+                  waiting: false,
+                  working: false,
+                ),
             ],
             current: 1,
             onSelect: (i) => log.add('select $i'),

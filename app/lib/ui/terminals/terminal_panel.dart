@@ -356,11 +356,15 @@ class _Panel extends ConsumerWidget {
     final tabs = terms.tabs;
     final ctx = ref.watch(symbiosisContextProvider);
     String projectOf(TermTab t) => tabProject(t.info, t.dir, cfg.projects);
+    String? nameOf(String id) => cfg.projects.where((p) => p.id == id).firstOrNull?.name;
     void move(String dock) => ref.read(settingsProvider.notifier).save(cfg.copyWith(actions: cfg.actions.copyWith(terminalDock: dock)));
     // The title Claude gave the session: it names what the tab is about now.
     String? titleOf(TermTab t) => t.sessionId == null ? null : ref.watch(sessionProgressProvider(t.sessionId!)).value?.title;
     final shortcut = Platform.isMacOS ? '⌘⇧T' : 'Ctrl+Shift+T';
-    final data = [for (final t in tabs) (id: t.id, info: t.info, session: titleOf(t), dir: t.dir, exited: t.exited, waiting: t.waiting, working: t.working)];
+    final data = [
+      for (final t in tabs)
+        (id: t.id, info: t.info, session: titleOf(t), project: nameOf(projectOf(t)), dir: t.dir, exited: t.exited, waiting: t.waiting, working: t.working),
+    ];
     final dockMenu = PopupMenuButton<String>(
       tooltip: 'Move to',
       icon: const Icon(Icons.more_vert_rounded, size: 18),
@@ -400,8 +404,11 @@ class _Panel extends ConsumerWidget {
                       child: ListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
-                        title: Text([c.info.title, ?c.info.action].join(' · ')),
-                        subtitle: c.info.detail == null ? null : Text(c.info.detail!, overflow: TextOverflow.ellipsis),
+                        title: Text(tabNames(c.info, null, nameOf(tabProject(c.info, c.dir, cfg.projects))).title, overflow: TextOverflow.ellipsis),
+                        subtitle: switch (tabNames(c.info, null, nameOf(tabProject(c.info, c.dir, cfg.projects))).subtitle) {
+                          final s? => Text(s, overflow: TextOverflow.ellipsis),
+                          null => null,
+                        },
                         trailing: i == 0 ? Text(shortcut, style: context.t.bodySmall) : null,
                       ),
                     ),
@@ -706,8 +713,22 @@ class _NewSession extends ConsumerWidget {
 }
 
 /// What a tab shows of its session. [session] is the title Claude gave it,
-/// shown in place of the detail (the card's title), which moves to the tooltip.
-typedef TabData = ({int id, TermInfo info, String? session, String dir, bool exited, bool waiting, bool working});
+/// shown in place of the detail (the card's title). [project] is the name of
+/// the project it runs in, null outside one.
+typedef TabData = ({int id, TermInfo info, String? session, String? project, String dir, bool exited, bool waiting, bool working});
+
+/// The two lines of a tab: what it is about (the title Claude gave its
+/// session, or its detail) on top; under it the project, and the branch or
+/// MR when there is one. "Talk" and "Claude" say nothing of what the tab
+/// does: dropped.
+({String title, String? subtitle}) tabNames(TermInfo info, String? session, String? project) {
+  final action = info.action == 'Talk' || info.action == 'Claude' ? null : info.action;
+  // A card's ref names its MR as repo!iid: the project already says the repo.
+  final ref = RegExp(r'![0-9]+$').firstMatch(info.title)?[0] ?? info.title;
+  final where = project == null ? [info.title, ?action] : [project, if (ref != project) ref, ?action];
+  final what = session ?? info.detail;
+  return what == null ? (title: where.join(' · '), subtitle: null) : (title: what, subtitle: where.join(' · '));
+}
 
 /// Background of the terminal, which the selected tab shares.
 final terminalBackground = TerminalThemes.defaultTheme.background;
@@ -938,11 +959,7 @@ class _IconTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.c, info = tab.info, st = _state(context, tab);
     return Tooltip(
-      message: [
-        [info.title, ?info.action].join(' · '),
-        ?(tab.session ?? info.detail),
-        st.status,
-      ].join('\n'),
+      message: [tabNames(info, tab.session, tab.project).title, ?tabNames(info, tab.session, tab.project).subtitle, st.status].join('\n'),
       waitDuration: const Duration(milliseconds: 500),
       child: Material(
         color: selected ? terminalBackground : Colors.transparent,
@@ -1009,11 +1026,11 @@ class _OtherTabs extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        [t.info.title, ?t.info.action].join(' · '),
+                        tabNames(t.info, t.session, t.project).title,
                         overflow: TextOverflow.ellipsis,
                         style: context.t.bodyMedium!.copyWith(fontWeight: FontWeight.w600),
                       ),
-                      if (t.session ?? t.info.detail case final d?) Text(d, overflow: TextOverflow.ellipsis, style: context.t.bodySmall),
+                      if (tabNames(t.info, t.session, t.project).subtitle case final d?) Text(d, overflow: TextOverflow.ellipsis, style: context.t.bodySmall),
                     ],
                   ),
                 ),
@@ -1065,7 +1082,7 @@ class _Tab extends StatelessWidget {
     final c = context.c, info = tab.info;
     final waiting = tab.waiting && !tab.exited;
     final (:status, :icon, color: _) = _state(context, tab);
-    final detail = tab.session ?? info.detail;
+    final (:title, subtitle: detail) = tabNames(info, tab.session, tab.project);
     const radius = BorderRadius.vertical(top: Radius.circular(8));
     final body = Material(
       color: selected ? terminalBackground : Colors.transparent,
@@ -1107,7 +1124,7 @@ class _Tab extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                [info.title, ?info.action].join(' · '),
+                                title,
                                 overflow: TextOverflow.ellipsis,
                                 style: context.t.bodySmall!.copyWith(
                                   fontSize: 12,
@@ -1161,7 +1178,10 @@ class _Tab extends StatelessWidget {
   }
 }
 
-/// Fades [child] in and out, to catch the eye.
+/// Blinks [child] between full and dim, to catch the eye. A step, not a
+/// fade: a fade asks for a frame at every display refresh, and each frame
+/// redraws the whole window, terminal text included, even when the window
+/// is hidden. A tab can wait for hours.
 class _Pulse extends StatefulWidget {
   const _Pulse({required this.child});
   final Widget child;
@@ -1170,17 +1190,24 @@ class _Pulse extends StatefulWidget {
   State<_Pulse> createState() => _PulseState();
 }
 
-class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900), lowerBound: .45)..repeat(reverse: true);
+class _PulseState extends State<_Pulse> {
+  var _dim = false;
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 900), (_) => setState(() => _dim = !_dim));
+  }
 
   @override
   void dispose() {
-    _c.dispose();
+    _timer.cancel();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => FadeTransition(opacity: _c, child: widget.child);
+  Widget build(BuildContext context) => Opacity(opacity: _dim ? .45 : 1, child: widget.child);
 }
 
 class _View extends StatefulWidget {

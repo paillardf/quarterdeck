@@ -4,18 +4,21 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../core/classify/jira.dart';
+import '../core/mentions.dart';
 import '../core/models/records.dart';
 import 'gitlab_source.dart' show MrFetch;
 import 'shell_env.dart';
 
 const _pr = '''
 ... on PullRequest {
-  number title url isDraft mergeable reviewDecision createdAt updatedAt headRefOid headRefName
+  number title body url isDraft mergeable reviewDecision createdAt updatedAt headRefOid headRefName
   author { login }
+  comments(last: 50) { nodes { author { login } body createdAt } }
+  reviews(last: 50) { nodes { author { login } body submittedAt } }
   repository { nameWithOwner }
   commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
   latestReviews(first: 50) { nodes { state author { login } } }
-  reviewThreads(first: 50) { nodes { isResolved comments(first: 20) { nodes { author { login } } } } }
+  reviewThreads(first: 50) { nodes { isResolved comments(first: 20) { nodes { author { login } body createdAt } } } }
 }''';
 
 Future<String> _gh(List<String> args) async {
@@ -36,8 +39,10 @@ String _pipeline(String? s) => switch (s) {
   _ => 'RUNNING',
 };
 
-MrRecord _record(Map p, MrRole role) {
+MrRecord _record(Map p, MrRole role, String me) {
   String login(Object? a) => a is Map ? '${a['login']}' : 'ghost';
+  List<Map> nodes(Object? m) => (((m as Map?)?['nodes'] as List?) ?? const []).cast<Map>();
+  Note note(Map c, String at) => (author: login(c['author']), body: '${c['body'] ?? ''}', at: DateTime.parse(c[at] as String));
   final check = ((p['commits'] as Map)['nodes'] as List).firstOrNull as Map?;
   return MrRecord(
     path: (p['repository'] as Map)['nameWithOwner'] as String,
@@ -66,6 +71,14 @@ MrRecord _record(Map p, MrRole role) {
     ],
     sha: p['headRefOid'] as String?,
     branch: '${p['headRefName'] ?? ''}',
+    mentionedAt: lastMention([
+      note(p, 'createdAt'),
+      for (final c in nodes(p['comments'])) note(c, 'createdAt'),
+      for (final r in nodes(p['reviews']))
+        if (r['submittedAt'] != null) note(r, 'submittedAt'),
+      for (final t in nodes(p['reviewThreads']))
+        for (final c in nodes(t['comments'])) note(c, 'createdAt'),
+    ], me),
   );
 }
 
@@ -116,7 +129,7 @@ class GithubSource {
     for (final k in ['review', 'reviewed', 'assigned', 'mine']) {
       for (final p in ((data[k] as Map)['nodes'] as List).cast<Map>()) {
         if (p.isEmpty) continue;
-        byUrl[p['url'] as String] = _record(p, k == 'review' || k == 'reviewed' ? MrRole.review : MrRole.mine);
+        byUrl[p['url'] as String] = _record(p, k == 'review' || k == 'reviewed' ? MrRole.review : MrRole.mine, user);
       }
     }
     return MrFetch(user, byUrl.values.toList());

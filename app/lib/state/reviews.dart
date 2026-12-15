@@ -19,6 +19,7 @@ import '../core/review/parse.dart';
 import '../core/review/publish_plan.dart';
 import '../core/review/review.dart';
 import '../data/deck_home.dart';
+import '../data/mcp_servers.dart';
 import '../data/review_git.dart';
 import '../data/review_store.dart';
 import '../mcp/review_tools.dart';
@@ -508,7 +509,7 @@ class Reviews extends _$Reviews implements ReviewBackend {
       // A session once opened in a terminal had every MCP server; resumed
       // here it gets a notice that they disconnected, and took Deck for one
       // of them.
-      prompt: '$_deckToolsNote ${atlassianToolsNote(cfg.providers['jira']?.options['connector'])}\n\n$prompt',
+      prompt: '$_deckToolsNote ${atlassianToolsNote(jiraConnector(cfg, ref.read(homeProvider)))}\n\n$prompt',
       providers: const ['review'],
       model: cfg.claude.codeModel,
       dir: _sessionDir(svc, dir),
@@ -523,7 +524,7 @@ class Reviews extends _$Reviews implements ReviewBackend {
         'auto',
       ],
       tools: {
-        ..._tools(edit, cfg.providers['jira']?.options['connector']),
+        ..._tools(edit, jiraConnector(cfg, ref.read(homeProvider))),
         if (skills) ...['Skill', 'Agent'],
         ...extra,
         ...cfg.claude.allowedTools,
@@ -635,7 +636,7 @@ class Reviews extends _$Reviews implements ReviewBackend {
     final first = thread != null
         ? threadTalkPrompt(thread.id, a == null ? null : '${a.path}:${a.line}', fresh: fresh != null)
         : (fresh != null ? talkPrompt : null);
-    final atlassian = (await ref.read(settingsProvider.future)).providers['jira']?.options['connector'];
+    final atlassian = jiraConnector(await ref.read(settingsProvider.future), ref.read(homeProvider));
     List<String> flags() => ['--mcp-config', mcp, '--allowedTools', _tools(fixDir, atlassian).join(',')];
     final cmd = [
       'claude',

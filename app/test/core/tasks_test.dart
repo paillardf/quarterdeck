@@ -259,4 +259,15 @@ void main() {
       expect(recordProblems(archiveProvider, [{}]), isNull);
     });
   });
+
+  test('slack keeps asks given to someone else off the board and groups follow-ups', () {
+    final t = taskFor('slack', const ProviderConfig(), null, now, cards: const [(key: 'slack:D1/1.1', ref: 'D1/1.1', title: 'Onboarding copy')])!.task;
+    expect(t.instructions, contains('ask (true only when the user is the one asked'));
+    expect(t.instructions, contains('makes a single record'));
+    expect(t.instructions, contains('is an ask already on the board'));
+    expect(
+      taskFor('mail', const ProviderConfig(), null, now, cards: const [(key: 'k', ref: 'OM-1', title: 'T')])!.task.instructions,
+      isNot(contains('already on the board')),
+    );
+  });
 }

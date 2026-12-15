@@ -108,7 +108,8 @@ bool isSearchRecord(Map<String, Object?> r) => r['id'] == null && r['day'] != nu
 /// it is about.
 /// [cards]: the open merge requests, issues and todos a meeting step, a Slack
 /// or mail ask may be about, so it lands on that card instead of a new one.
-/// [atlassian]: the Jira provider's connector, for the Slack task's Jira search.
+/// [atlassian]: the Jira provider's connector (see jiraConnector), for the
+/// Jira task and the Slack task's Jira search.
 TaskSpec? taskFor(
   String provider,
   ProviderConfig cfg,
@@ -152,7 +153,9 @@ TaskSpec? taskFor(
   final onBoard = cards.isEmpty
       ? ''
       : 'When an ask is about the same piece of work as an entry in input.cards (the same bug or change, not only the same topic), '
-            'set about to that entry\'s ref. ';
+            'set about to that entry\'s ref. ${provider == 'slack' ? 'An entry whose ref is a message id ("<channel id>/<ts>") is an ask '
+                      'already on the board: when a new message from the same person follows it up (adds to or changes what they asked), '
+                      'set about to that ref. ' : ''}';
   final boardCards = [
     for (final c in cards)
       if (c.ref.isNotEmpty) {'ref': c.ref, 'title': c.title},
@@ -175,7 +178,7 @@ TaskSpec? taskFor(
           id: id,
           kind: 'fetch',
           instructions:
-              '${atlassianToolsNote(cfg.options['connector'])} Run searchJiraIssuesUsingJql with the JQL in input.jql, without the comment field. '
+              '${atlassianToolsNote(atlassian ?? cfg.options['connector'])} Run searchJiraIssuesUsingJql with the JQL in input.jql, without the comment field. '
               'Then run it once more with the JQL in input.escalations and fields ["comment"], exactly as given, '
               'and keep only the last comment of each (skip bots). Submit one record per issue: key, summary, url ("https://<site>/browse/<key>"), '
               'status, statusCategory ("new", "indeterminate" or "done"), type, created, updated (ISO), and for escalations '
@@ -185,7 +188,7 @@ TaskSpec? taskFor(
         ),
         [
           for (final t in ['atlassianUserInfo', 'getAccessibleAtlassianResources', 'searchJiraIssuesUsingJql', 'getJiraIssue'])
-            atlassianTool(t, cfg.options['connector']),
+            atlassianTool(t, atlassian ?? cfg.options['connector']),
         ],
       );
     case 'slack':
@@ -204,12 +207,19 @@ TaskSpec? taskFor(
               'the user (no bots) and aimed at the user (a DM to them, or a message whose text mentions them as <@their id>)'
               '${channels.isEmpty ? '' : ', plus, from the "in:" queries, the thread starts that report a bug, request a change or ask '
                         'the team a question about the project, still open (not answered in full, not said fixed); skip chatter, '
-                        'news, alerts and messages that ask nothing'}. One record per message, even when two queries return it. '
+                        'news, alerts, messages that ask nothing, and threads where someone other than the user is named to act '
+                        '(another <@id> asked to do it) or said they take it'}. One record per message, even when two queries return it, except that one person asking the user several things about '
+              'the same piece of work (follow-up messages in one thread or DM that add to or change the request) makes a single '
+              'record: the id, url and at of their first message, need naming every change asked in one line, done only once all '
+              'are done; their other messages make no record. '
               '${newer}For each one submit a record: '
               'id ("<channel id>/<ts>"), '
               '${workspace != null ? '' : 'url (the permalink "https://<workspace>.slack.com/archives/<channel id>/p<ts without the dot>", '
                         'workspace from any slack.com link in the results; build it, the Slack tools do not return it), '}from (author name), where ("#channel" or "DM"), at (ISO time), '
-              'title (8 words max), ask (true if it asks the user to do, answer, review or decide something), '
+              'title (8 words max), ask (true only when the user is the one asked to do, answer, review or decide something; false '
+              'when the message or its thread puts someone else on it: it names another person (<@their id> or their name) as the '
+              'one to act, or someone else replied that they take it or did it; false too when the user is only mentioned to be '
+              'informed, like cc or fyi), '
               'need (one short imperative line, only when ask is true), task (true when the ask is work to do, like fix, write or check '
               'something, false when an answer is enough), done (true if the user already answered in that thread), '
               'waiting (true if the user answered and now waits on the other person), '

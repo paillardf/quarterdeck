@@ -23,6 +23,8 @@ DeckCard classifyMr(MrRecord mr, String me, DateTime now, {String provider = 'gi
   final idle = daysSince(mr.updatedAt, now), age = daysSince(mr.createdAt, now);
   final author = mr.author;
 
+  final tagged = !mine && mr.mentionedAt != null;
+  if (tagged) tags.add(const CardTag(TagTone.act, 'Tagged'));
   if (mr.draft) tags.add(const CardTag(TagTone.neutral, 'Draft'));
   if (mr.conflicts) tags.add(const CardTag(TagTone.act, 'Conflicts'));
   if (pipe == 'FAILED') {
@@ -99,6 +101,19 @@ DeckCard classifyMr(MrRecord mr, String me, DateTime now, {String provider = 'gi
       bucket = Bucket.blocked;
       score = 0;
       next = 'Your ${plural(mineOpen, 'thread')} wait on $author.';
+    } else if (mr.draft && tagged) {
+      // Tagged on a draft: someone wants your eyes on it now.
+      reviewable = true;
+      bucket = Bucket.action;
+      score = 70;
+      next = 'You were tagged on the draft: have a look.';
+      why = 'Tagged on ${shortDate(mr.mentionedAt!)}.';
+    } else if (mr.draft) {
+      // On the board, but below every other card in Needs You.
+      reviewable = true;
+      bucket = Bucket.action;
+      score = 5;
+      next = 'Draft. Review it early if you have time.';
     } else if (mr.conflicts || pipe == 'FAILED') {
       bucket = Bucket.clear;
       score = 0;
@@ -109,10 +124,6 @@ DeckCard classifyMr(MrRecord mr, String me, DateTime now, {String provider = 'gi
       score = 12;
       next = 'Review it, or ask to be removed as reviewer.';
       why = 'No activity for $idle days.';
-    } else if (mr.draft) {
-      bucket = Bucket.clear;
-      score = 0;
-      next = 'Draft. A review is optional.';
     } else {
       reviewable = true;
       bucket = Bucket.action;

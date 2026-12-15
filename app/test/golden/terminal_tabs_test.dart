@@ -2,6 +2,7 @@
 // the others sit on a darker strip. One tab works, one waits for you, one has
 // ended, one is done (idle). The first and last show the title Claude gave
 // their session in place of the card's.
+// Shell tabs (a plain login shell) name the folder they run in.
 import 'package:deck/state/terminals.dart';
 import 'package:deck/ui/terminals/terminal_panel.dart';
 import 'package:deck/ui/theme.dart';
@@ -32,11 +33,18 @@ void main() {
     await strip(t, Brightness.light, 'terminal_tabs_symbiosis_folded', compact: {1, 2, 3}, width: 300);
   });
 
+  // Plain shells beside a talk: one in a project's folder, one in the home
+  // folder, outside any project.
+  testWidgets('terminal tabs, shells', (t) async {
+    if (!fonts) return markTestSkipped('macOS fonts not found');
+    await strip(t, Brightness.dark, 'terminal_tabs_shells', current: 1, tabs: _shells);
+  });
+
   // The rail of the projects that have tabs, VPN iOS picked: on the right
   // edge when the panel docks on the right, under it at the bottom.
   testWidgets('terminal rail', (t) async {
     if (!fonts) return markTestSkipped('macOS fonts not found');
-    await strip(t, Brightness.dark, 'terminal_rail', compact: {1, 2}, rail: Axis.vertical, height: 320);
+    await strip(t, Brightness.dark, 'terminal_rail', compact: {1, 2}, rail: Axis.vertical, height: 400);
   });
   testWidgets('terminal rail, bottom', (t) async {
     if (!fonts) return markTestSkipped('macOS fonts not found');
@@ -53,8 +61,9 @@ Future<void> strip(
   double width = 1200,
   double height = 160,
   Axis? rail,
+  List<TabData>? tabs,
 }) async {
-  const tabs = <TabData>[
+  tabs ??= const <TabData>[
     (
       id: 1,
       info: TermInfo(title: '!952', action: 'Claude', detail: 'Paywall: restore purchases', project: 'vpn-ios'),
@@ -132,7 +141,12 @@ Future<void> strip(
                 projects: const [
                   (key: 'vpn-ios', name: 'VPN iOS', logo: null, platforms: ['apple'], waiting: 0),
                   (key: 'backend', name: 'Backend', logo: null, platforms: [], waiting: 0),
+                  (key: 'blog', name: 'Blog', logo: null, platforms: [], waiting: 0),
                   (key: 'other', name: 'No project', logo: null, platforms: [], waiting: 1),
+                ],
+                groups: const [
+                  (name: 'Work', keys: {'vpn-ios', 'backend'}),
+                  (name: 'Side projects', keys: {'blog'}),
                 ],
                 selected: compact.isEmpty ? null : const {'vpn-ios'},
                 onAll: () {},
@@ -148,3 +162,27 @@ Future<void> strip(
   await t.pump(const Duration(milliseconds: 400));
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
 }
+
+const _shells = <TabData>[
+  (
+    id: 1,
+    info: TermInfo(title: 'Acme VPN', action: 'Talk', detail: 'Talk about Acme VPN', project: 'vpn-ios'),
+    session: 'Fix the breadcrumb overflow on the map page',
+    project: 'Acme VPN',
+    dir: '/tmp/d',
+    exited: false,
+    waiting: false,
+    working: false,
+  ),
+  (
+    id: 2,
+    info: TermInfo(title: 'Acme VPN', action: 'Shell', detail: '~/code/acme-vpn', project: 'vpn-ios'),
+    session: null,
+    project: 'Acme VPN',
+    dir: '/tmp/d',
+    exited: false,
+    waiting: false,
+    working: false,
+  ),
+  (id: 3, info: TermInfo(title: 'Shell', detail: '~'), session: null, project: null, dir: '/tmp/e', exited: false, waiting: false, working: false),
+];

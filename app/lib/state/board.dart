@@ -32,6 +32,7 @@ import '../core/tool_rules.dart';
 import '../data/activity_store.dart';
 import '../data/permission_log.dart';
 import '../data/git_backup.dart';
+import '../data/mcp_servers.dart';
 import '../data/run_log.dart';
 import '../data/stores.dart';
 import 'project_overview.dart';
@@ -182,8 +183,8 @@ class Board extends _$Board implements DeckBackend {
           now,
           open: _openAsks(e.key),
           projects: cfg.projects,
-          cards: _noteTargets(),
-          atlassian: cfg.providers['jira']?.options['connector'],
+          cards: _noteTargets(e.key),
+          atlassian: jiraConnector(cfg, ref.read(homeProvider)),
         );
         if (spec != null) viaClaude.add(spec);
         if (e.key == 'mail') viaClaude.addAll([..._notesTask(e.value, now), ?inboxTask(_inboxSenders(), now)]);
@@ -213,8 +214,8 @@ class Board extends _$Board implements DeckBackend {
       now,
       open: _openAsks(provider),
       projects: cfg.projects,
-      cards: _noteTargets(),
-      atlassian: cfg.providers['jira']?.options['connector'],
+      cards: _noteTargets(provider),
+      atlassian: jiraConnector(cfg, ref.read(homeProvider)),
     );
     if (spec == null) return;
     await Future.wait([
@@ -243,11 +244,18 @@ class Board extends _$Board implements DeckBackend {
   }
 
   /// The open merge requests, issues and todos a meeting step may be about.
-  List<NoteTarget> _noteTargets() => [
-    for (final p in const ['gitlab', 'github', 'jira', 'issues', 'todo'])
-      for (final c in _s.snapshots[p]?.cards ?? const <DeckCard>[])
-        if (!(_s.triage[c.key]?.done ?? false)) (key: c.key, ref: p == 'todo' ? '' : c.ref, title: c.title),
-  ];
+  /// For Slack, its own open asks too, by message id: a follow-up on one
+  /// goes on that card instead of making another.
+  List<NoteTarget> _noteTargets([String? provider]) {
+    final asks = provider == 'slack' ? _openAsks('slack').toSet() : const <String>{};
+    return [
+      for (final p in const ['gitlab', 'github', 'jira', 'issues', 'todo'])
+        for (final c in _s.snapshots[p]?.cards ?? const <DeckCard>[])
+          if (!(_s.triage[c.key]?.done ?? false)) (key: c.key, ref: p == 'todo' ? '' : c.ref, title: c.title),
+      for (final c in _s.snapshots['slack']?.cards ?? const <DeckCard>[])
+        if (asks.contains(c.key.substring('slack:'.length))) (key: c.key, ref: c.key.substring('slack:'.length), title: '${c.title}: ${c.next}'),
+    ];
+  }
 
   /// Issues assigned to you on the projects' GitLab and GitHub task boards.
   Future<void> _refreshIssues(DeckConfig cfg) async {
@@ -407,7 +415,7 @@ class Board extends _$Board implements DeckBackend {
           made = await createGithubIssue(board.target, title, body);
         default:
           if (spentToday >= cfg.claude.dailyBudgetUsd) return 'Daily Claude budget is spent.';
-          final spec = ticketTask(board.target, title, body, DateTime.now(), atlassian: cfg.providers['jira']?.options['connector']);
+          final spec = ticketTask(board.target, title, body, DateTime.now(), atlassian: jiraConnector(cfg, ref.read(homeProvider)));
           final done = Completer<({String ref, String url})?>();
           _tickets[spec.task.id] = done;
           await _runClaude([spec], cfg);
@@ -747,7 +755,7 @@ class Board extends _$Board implements DeckBackend {
   /// messages that still need a card of their own.
   Future<List<MessageRecord>> _foldTracked(String provider, List<MessageRecord> msgs, List<DeckCard> mine) async {
     final board = [
-      for (final p in const ['gitlab', 'github', 'jira', 'issues'])
+      for (final p in ['gitlab', 'github', 'jira', 'issues', if (provider == 'slack') 'slack'])
         for (final c in _s.snapshots[p]?.cards ?? const <DeckCard>[])
           if (!(_s.triage[c.key]?.done ?? false)) c,
     ];

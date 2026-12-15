@@ -2,15 +2,19 @@
 // or on the right of every screen, resized by dragging its edge.
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' show max, min;
 
 import 'package:flutter/gestures.dart' show kPrimaryButton;
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:xterm2/xterm.dart';
 
 import '../../core/projects.dart' show otherProject;
+import '../../data/deck_home.dart' show expandHome, userHome;
 import '../../state/board_filter.dart';
 import '../../state/project_info.dart' show logoFile;
 import '../../state/project_talks.dart';
@@ -20,14 +24,14 @@ import '../../core/models/config.dart';
 import '../../state/settings.dart';
 import '../../state/symbiosis.dart';
 import '../project/project_logo.dart';
-import '../project/project_screen.dart' show goProject;
 import '../common.dart';
 import '../theme.dart';
 import '../worktrees.dart' show newTask;
 
 /// Puts [child] next to the terminal panel when the panel is shown. Hidden,
 /// a pill on the window edge brings it back, on every screen. ⌘J (Ctrl+J
-/// elsewhere) shows or hides it; ⌘⇧T reopens the last tab closed.
+/// elsewhere) shows or hides it; ⌘T opens a shell; ⌘⇧T reopens the last
+/// tab closed.
 class TerminalDock extends ConsumerStatefulWidget {
   const TerminalDock({super.key, required this.child, this.project});
   final Widget child;
@@ -74,6 +78,11 @@ class _TerminalDockState extends ConsumerState<TerminalDock> {
     final notifier = ref.read(terminalsProvider.notifier);
     if (e.logicalKey == LogicalKeyboardKey.keyJ && !k.isShiftPressed) {
       notifier.toggle();
+      return true;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.keyT && !k.isShiftPressed) {
+      final cfg = ref.read(settingsProvider).value ?? const DeckConfig();
+      unawaited(openShellIn(ref, cfg, widget.project));
       return true;
     }
     if (e.logicalKey == LogicalKeyboardKey.keyT && k.isShiftPressed && ref.read(terminalsProvider).closed.isNotEmpty) {
@@ -441,19 +450,25 @@ class _Panel extends ConsumerWidget {
     final home = ref.watch(homeProvider);
     final symbiosis = ref.read(symbiosisProvider.notifier);
     final filter = ref.read(boardFilterStateProvider.notifier);
-    void pick(String key) {
-      final f = ref.read(boardFilterStateProvider);
+    // Everything on: every tab in full, the board unfiltered.
+    void all() {
+      symbiosis.set(false);
+      filter.set(ref.read(boardFilterStateProvider).copyWith(projects: const {}));
+    }
+
+    // The projects on: their tabs show in full, the board shows only them.
+    // None left on is everything on.
+    void show(Set<String> on) {
+      if (on.isEmpty) return all();
       symbiosis.set(true);
-      if (addsToSelection()) {
-        final now = {...?ref.read(symbiosisContextProvider)};
-        filter.set(f.copyWith(projects: now.contains(key) ? (now..remove(key)) : (now..add(key))));
-        context.go('/');
-      } else if (cfgProjects.containsKey(key)) {
-        goProject(context, key);
-      } else {
-        filter.set(f.copyWith(projects: {key}));
-        context.go('/');
-      }
+      filter.set(ref.read(boardFilterStateProvider).copyWith(projects: on));
+      context.go('/');
+    }
+
+    // A project turns on or off; from everything on, it is the one turned off.
+    void toggle(String key) {
+      final on = {...(ref.read(symbiosisContextProvider) ?? keys)};
+      show(on.remove(key) ? on : (on..add(key)));
     }
 
     final rail = ProjectRail(
@@ -470,9 +485,21 @@ class _Panel extends ConsumerWidget {
             waiting: tabs.where((t) => t.waiting && !cfgProjects.containsKey(projectOf(t))).length,
           ),
       ],
+      groups: [
+        for (final g in cfg.groups)
+          if (g.projects.any(cfgProjects.containsKey))
+            (
+              name: g.name,
+              keys: {
+                for (final id in g.projects)
+                  if (cfgProjects.containsKey(id)) id,
+              },
+            ),
+      ],
       selected: ctx,
-      onAll: () => symbiosis.set(false),
-      onPick: pick,
+      onAll: all,
+      onPick: toggle,
+      onGroup: show,
       axis: right ? Axis.vertical : Axis.horizontal,
       end: dockMenu,
     );
@@ -492,26 +519,41 @@ class _Panel extends ConsumerWidget {
 /// One project in the [ProjectRail].
 typedef RailProject = ({String key, String name, String? logo, List<String> platforms, int waiting});
 
+/// A project group of the sidebar in the [ProjectRail]: its name and projects.
+typedef RailGroup = ({String name, Set<String> keys});
+
 /// The projects that have tabs, on the terminal panel's outer edge: a column
 /// on the right when it docks on the right, a row under it when it docks at
-/// the bottom. All, then their logos. A click shows that project's tabs in
-/// full (it turns Symbiosis on), ⌘-click adds one. Always dark, like the tabs.
+/// the bottom. All, then the projects' logos, those of a sidebar group in a
+/// box under its name, as on the home screen. A click on a project turns it
+/// on or off (the tabs of those on show in full: it turns Symbiosis on), a
+/// right click turns it on alone. A group's name turns its projects on and
+/// the others off; All turns everything on. Always dark, like the tabs.
 class ProjectRail extends StatelessWidget {
   const ProjectRail({
     super.key,
     required this.projects,
+    this.groups = const [],
     required this.selected,
     required this.onAll,
     required this.onPick,
+    this.onGroup,
     this.axis = Axis.vertical,
     this.end,
   });
   final List<RailProject> projects;
+  final List<RailGroup> groups;
 
   /// The projects whose tabs show in full. Null: all of them.
   final Set<String>? selected;
   final VoidCallback onAll;
+
+  /// Turns project [key] on or off.
   final void Function(String key) onPick;
+
+  /// Turns exactly these projects on: a group's, or one project's on a
+  /// right click.
+  final void Function(Set<String> keys)? onGroup;
 
   /// Vertical: a column. Horizontal: a row.
   final Axis axis;
@@ -528,7 +570,20 @@ class ProjectRail extends StatelessWidget {
     child: Builder(
       builder: (context) {
         final c = context.c, vertical = axis == Axis.vertical;
-        Widget item({required String tip, required bool on, required Widget icon, required VoidCallback onTap, int waiting = 0}) => Tooltip(
+        // Exactly these projects are on.
+        bool only(Set<String> keys) => selected != null && selected!.length == keys.length && selected!.containsAll(keys);
+        final divider = Padding(
+          padding: vertical ? const EdgeInsets.symmetric(horizontal: 12, vertical: 4) : const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+          child: vertical ? Divider(height: 1, color: c.sep) : VerticalDivider(width: 1, color: c.sep),
+        );
+        Widget item({
+          required String tip,
+          required bool on,
+          required Widget icon,
+          required VoidCallback onTap,
+          VoidCallback? onSecondaryTap,
+          int waiting = 0,
+        }) => Tooltip(
           message: tip,
           waitDuration: const Duration(milliseconds: 500),
           child: Padding(
@@ -542,6 +597,7 @@ class ProjectRail extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: onTap,
+                onSecondaryTap: onSecondaryTap,
                 child: SizedBox.square(
                   dimension: 38,
                   child: Badge(
@@ -552,6 +608,58 @@ class ProjectRail extends StatelessWidget {
                     child: Center(child: icon),
                   ),
                 ),
+              ),
+            ),
+          ),
+        );
+        Widget project(RailProject p) => item(
+          tip: '${p.name}\nClick to turn it ${selected?.contains(p.key) ?? true ? 'off' : 'on'}${onGroup == null ? '' : ', right-click for it alone'}',
+          on: selected?.contains(p.key) ?? false,
+          waiting: p.waiting,
+          onTap: () => onPick(p.key),
+          onSecondaryTap: onGroup == null ? null : () => onGroup!({p.key}),
+          icon: ProjectLogo(
+            file: p.logo,
+            platforms: p.platforms,
+            size: 24,
+            fallback: Icon(p.key == otherProject ? Icons.terminal_rounded : Icons.folder_outlined, size: 20, color: c.label2),
+          ),
+        );
+        Widget label(RailGroup g, String text) => Text(
+          text,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: context.t.labelSmall!.copyWith(
+            fontSize: vertical ? 10 : 9,
+            height: 1.1,
+            fontWeight: FontWeight.w600,
+            letterSpacing: vertical ? 0 : 0.4,
+            color: only(g.keys) ? c.blue : c.label3,
+          ),
+        );
+        // A group's name over its projects (before them in a row): a click
+        // turns on its projects only. Blue when exactly they are on.
+        Widget header(RailGroup g) => Tooltip(
+          message: 'Turn on ${g.name} only',
+          waitDuration: const Duration(milliseconds: 500),
+          child: InkWell(
+            onTap: onGroup == null ? null : () => onGroup!(g.keys),
+            borderRadius: BorderRadius.circular(4),
+            child: Padding(
+              padding: vertical ? const EdgeInsets.fromLTRB(2, 5, 2, 1) : const EdgeInsets.fromLTRB(7, 2, 3, 2),
+              child: SizedBox(
+                width: vertical ? thickness - 12 : null,
+                // In the column: the name as written, its first word on one
+                // line and the rest on a second, each shrunk to fit.
+                child: vertical
+                    ? Column(
+                        children: [
+                          for (final line in g.name.trim().split(RegExp(r'\s+')).fold(<String>[], (l, w) => l.length < 2 ? [...l, w] : [l[0], '${l[1]} $w']))
+                            FittedBox(fit: BoxFit.scaleDown, child: label(g, line)),
+                        ],
+                      )
+                    : label(g, g.name.toUpperCase()),
               ),
             ),
           ),
@@ -572,28 +680,28 @@ class ProjectRail extends StatelessWidget {
                       direction: axis,
                       children: [
                         item(
-                          tip: 'All tabs in full',
+                          tip: 'Turn everything on',
                           on: selected == null,
                           icon: Icon(Icons.apps_rounded, size: 20, color: selected == null ? c.label : c.label2),
                           onTap: onAll,
                         ),
-                        Padding(
-                          padding: vertical ? const EdgeInsets.symmetric(horizontal: 12, vertical: 4) : const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
-                          child: vertical ? Divider(height: 1, color: c.sep) : VerticalDivider(width: 1, color: c.sep),
-                        ),
+                        divider,
+                        // The projects in no group, then each group under its header.
                         for (final p in projects)
-                          item(
-                            tip: '${p.name}\n${Platform.isMacOS ? '⌘' : 'Ctrl'}-click to add it',
-                            on: selected?.contains(p.key) ?? false,
-                            waiting: p.waiting,
-                            onTap: () => onPick(p.key),
-                            icon: ProjectLogo(
-                              file: p.logo,
-                              platforms: p.platforms,
-                              size: 24,
-                              fallback: Icon(p.key == otherProject ? Icons.terminal_rounded : Icons.folder_outlined, size: 20, color: c.label2),
+                          if (!groups.any((g) => g.keys.contains(p.key))) project(p),
+                        for (final g in groups)
+                          if (projects.where((p) => g.keys.contains(p.key)).toList() case final inside when inside.isNotEmpty)
+                            // One box per group: its name, then its projects.
+                            Container(
+                              margin: vertical ? const EdgeInsets.fromLTRB(3, 6, 3, 0) : const EdgeInsets.fromLTRB(6, 3, 0, 3),
+                              padding: vertical ? const EdgeInsets.only(bottom: 2) : const EdgeInsets.only(right: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF1C1C1C),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: only(g.keys) ? c.blue.withValues(alpha: 0.6) : const Color(0xFF2C2C2C)),
+                              ),
+                              child: Flex(direction: axis, mainAxisSize: MainAxisSize.min, children: [header(g), for (final p in inside) project(p)]),
                             ),
-                          ),
                       ],
                     ),
                   ),
@@ -620,6 +728,16 @@ String _pageName(String route) {
   };
 }
 
+/// Opens a plain shell in the folder of [project] (the one on screen), or in
+/// your home folder outside a project or when its folder is gone.
+Future<void> openShellIn(WidgetRef ref, DeckConfig cfg, String? project) {
+  final terms = ref.read(terminalsProvider.notifier);
+  final here = cfg.projects.where((p) => p.id == project && p.dir != null).firstOrNull;
+  final dir = here == null ? null : expandHome(here.dir!);
+  if (here == null || !Directory(dir!).existsSync()) return terms.openShell(userHome);
+  return terms.openShell(dir, project: here.id, name: here.name, logo: logoFile(ref.read(homeProvider), here), platforms: here.platforms);
+}
+
 /// The + after the tabs: a new Claude session in the Deck folder or in a
 /// project's folder, as a talk about that project.
 class _NewSession extends ConsumerWidget {
@@ -635,6 +753,9 @@ class _NewSession extends ConsumerWidget {
   /// Menu value of a new task in a worktree.
   static const _task = '\u0000task';
 
+  /// Menu value of a plain shell.
+  static const _shell = '\u0000shell';
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final home = ref.watch(homeProvider);
@@ -649,6 +770,7 @@ class _NewSession extends ConsumerWidget {
       try {
         if (id == _deck) return await talker.openDeck();
         if (id == _task) return await newTask(context, ref, project: here);
+        if (id == _shell) return await openShellIn(ref, cfg, here?.id);
         await talker.open(projects.firstWhere((p) => p.id == id));
       } catch (e) {
         if (context.mounted) {
@@ -672,6 +794,18 @@ class _NewSession extends ConsumerWidget {
         context: context,
         position: at,
         items: [
+          PopupMenuItem(
+            value: _shell,
+            child: Row(
+              children: [
+                const Icon(Icons.terminal_rounded, size: 18),
+                const SizedBox(width: 10),
+                Expanded(child: Text(here == null ? 'Shell' : 'Shell in ${here.name}')),
+                Text(Platform.isMacOS ? '⌘T' : 'Ctrl+T', style: context.t.bodySmall!.copyWith(color: context.c.label3)),
+              ],
+            ),
+          ),
+          const PopupMenuDivider(),
           const PopupMenuItem(
             value: _deck,
             child: Row(children: [Icon(Icons.folder_outlined, size: 18), SizedBox(width: 10), Text('Quarterdeck')]),
@@ -741,9 +875,10 @@ const _tabHeight = 44.0;
 
 /// The tab row, like Chrome's: a strip darker than the terminal, the selected
 /// tab in the terminal's color with an accent on top, open at the bottom so
-/// it runs into the terminal. Tabs are dragged to reorder them. Always dark,
-/// like the terminal, in both app themes.
-class TerminalTabStrip extends StatelessWidget {
+/// it runs into the terminal. Tabs are dragged to reorder them. The selected
+/// tab is always scrolled into view. Always dark, like the terminal, in both
+/// app themes.
+class TerminalTabStrip extends StatefulWidget {
   const TerminalTabStrip({
     super.key,
     required this.tabs,
@@ -779,13 +914,62 @@ class TerminalTabStrip extends StatelessWidget {
   static const _iconWidth = 40.0;
 
   @override
+  State<TerminalTabStrip> createState() => _TerminalTabStripState();
+}
+
+class _TerminalTabStripState extends State<TerminalTabStrip> {
+  final _scroll = ScrollController();
+  final _selected = GlobalKey();
+
+  /// The tabs in full, by index in [TerminalTabStrip.tabs]; a drag among
+  /// them moves them around the icons too.
+  List<int> get _full => [
+    for (var i = 0; i < widget.tabs.length; i++)
+      if (!widget.compact.contains(i)) i,
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal();
+  }
+
+  @override
+  void didUpdateWidget(TerminalTabStrip old) {
+    super.didUpdateWidget(old);
+    if (old.current != widget.current || old.tabs.length != widget.tabs.length || !setEquals(old.compact, widget.compact)) _reveal();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// After this frame, scrolls the tabs just enough to show the selected one:
+  /// one just opened at the end, or one picked from a card or the rail.
+  void _reveal([bool again = true]) => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted || !_scroll.hasClients) return;
+    final p = _scroll.position;
+    final box = _selected.currentContext?.findRenderObject();
+    if (box == null) {
+      // Far out of view, so not built: jump close to it, then look again.
+      final full = _full, k = full.indexOf(widget.current);
+      if (k < 0 || !again) return;
+      p.jumpTo(p.maxScrollExtent * k / max(1, full.length - 1));
+      return _reveal(false);
+    }
+    final view = RenderAbstractViewport.of(box);
+    // At the leading edge, at the trailing edge: in view in between.
+    final start = view.getOffsetToReveal(box, 0).offset, end = view.getOffsetToReveal(box, 1).offset;
+    final to = p.pixels.clamp(min(start, end), max(start, end)).clamp(p.minScrollExtent, p.maxScrollExtent).toDouble();
+    if ((to - p.pixels).abs() > 0.5) p.animateTo(to, duration: const Duration(milliseconds: 150), curve: Curves.easeOut);
+  });
+
+  @override
   Widget build(BuildContext context) {
-    // The tabs in full, by index in [tabs]; a drag among them moves them
-    // around the icons too.
-    final full = [
-      for (var i = 0; i < tabs.length; i++)
-        if (!compact.contains(i)) i,
-    ];
+    final TerminalTabStrip(:tabs, :current, :compact, :onSelect, :onClose, :onMove, :onOpen, :add, :trailing) = widget;
+    final full = _full;
     final icons = [
       for (var i = 0; i < tabs.length; i++)
         if (compact.contains(i)) i,
@@ -813,7 +997,7 @@ class TerminalTabStrip extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, box) {
             // The icons take at most a third of the strip, then fold.
-            final fit = (box.maxWidth / 3 / _iconWidth).floor().clamp(1, 99);
+            final fit = (box.maxWidth / 3 / TerminalTabStrip._iconWidth).floor().clamp(1, 99);
             return Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -828,6 +1012,7 @@ class TerminalTabStrip extends StatelessWidget {
                             height: _tabHeight,
                             child: ReorderableListView.builder(
                               scrollDirection: Axis.horizontal,
+                              scrollController: _scroll,
                               shrinkWrap: true,
                               buildDefaultDragHandles: false,
                               itemCount: full.length,
@@ -843,7 +1028,10 @@ class TerminalTabStrip extends StatelessWidget {
                                 return ReorderableDragStartListener(
                                   key: ValueKey(tabs[i].id),
                                   index: k,
-                                  child: Padding(padding: const EdgeInsets.only(right: 2), child: tab(i)),
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(right: 2),
+                                    child: KeyedSubtree(key: i == current ? _selected : null, child: tab(i)),
+                                  ),
                                 );
                               },
                             ),

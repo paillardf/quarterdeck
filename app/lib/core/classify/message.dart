@@ -63,12 +63,17 @@ final _item = RegExp(r'^(.*?)([!#])(\d+)$');
 /// whose name matches.
 bool onBoard(String about, Iterable<DeckCard> cards) => boardCard(about, cards) != null;
 
-/// The card on the board [about] names, or null.
+/// The card on the board [about] names, or null. A message card is named by
+/// its message id.
 DeckCard? boardCard(String about, Iterable<DeckCard> cards) {
   final a = about.trim().toLowerCase();
   final m = _item.firstMatch(a);
   for (final c in cards) {
     if (c.ref.toLowerCase() == a) return c;
+    if (messageProviders.contains(c.provider)) {
+      if (c.key.toLowerCase() == '${c.provider}:$a') return c;
+      continue;
+    }
     if (m == null) continue;
     final n = int.parse(m[3]!);
     final number = c.iid == n || c.ref.endsWith('${m[2]}$n');

@@ -173,13 +173,20 @@ class RunWatch {
   final toolCalls = <String, int>{};
   final toolErrors = <String, int>{};
   final mcpFailed = <String>[];
+
+  /// Names of the MCP servers that connected (see McpServers).
+  final connected = <String>[];
   Map<String, Object?>? result;
 
   void add(Map<String, Object?> ev) {
     switch (ev['type']) {
       case 'system' when ev['subtype'] == 'init':
         for (final s in ((ev['mcp_servers'] as List?) ?? const []).whereType<Map>()) {
-          if (s['status'] != 'connected') mcpFailed.add('${s['name']}: ${s['status']}');
+          if (s['status'] != 'connected') {
+            mcpFailed.add('${s['name']}: ${s['status']}');
+          } else {
+            connected.add('${s['name']}');
+          }
         }
       case 'assistant':
         for (final c in _content(ev)) {

@@ -10,7 +10,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:xterm2/xterm.dart';
 
 import '../core/models/config.dart';
-import '../data/deck_home.dart' show expandHome;
+import '../data/deck_home.dart' show expandHome, userHome;
 import '../core/projects.dart' show otherProject;
 import '../sources/shell_env.dart';
 import 'board.dart' show mcpPort;
@@ -191,6 +191,10 @@ String resumingIn(String line, String id) => line.replaceFirstMapped(
   RegExp(r"--(?:resume|session-id)('?[ =]'?)[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"),
   (m) => '--resume${m[1]}$id',
 );
+
+/// The line of a plain shell tab: the login shell itself, interactive. On
+/// Windows `cmd /k` stays open after a line that does nothing.
+final shellLine = Platform.isWindows ? 'rem' : r'exec "${SHELL:-/bin/zsh}" -l';
 
 /// A hooked Claude tab this long without output is not working any more.
 const _stopped = Duration(seconds: 10);
@@ -388,6 +392,19 @@ class Terminals extends _$Terminals {
     _tick ??= Timer.periodic(const Duration(seconds: 1), (_) => _checkStopped());
     if (show) focus(tab);
     if (restore != null) await _save();
+  }
+
+  /// Opens your login shell in [dir], a plain terminal with no Claude. It
+  /// comes back after a restart as a new shell in the same folder; `exit`
+  /// ends it for good.
+  Future<void> openShell(String dir, {String? project, String? name, String? logo, List<String> platforms = const []}) {
+    final shown = p.equals(dir, userHome) ? '~' : (p.isWithin(userHome, dir) ? '~/${p.relative(dir, from: userHome)}' : dir);
+    return open(
+      TermInfo(title: name ?? 'Shell', action: name == null ? null : 'Shell', detail: shown, logo: logo, platforms: platforms, project: project),
+      shellLine,
+      dir,
+      restore: shellLine,
+    );
   }
 
   /// Claude's spinner draws all along a turn. Silent this long while

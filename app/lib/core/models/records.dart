@@ -40,6 +40,10 @@ abstract class MrRecord with _$MrRecord {
 
     /// Source branch: often names the ticket ("feat/AVPN-123").
     @Default('') String branch,
+
+    /// When someone else last @-mentioned you in it, in the description or a
+    /// comment, if you have not written in it since. Null otherwise.
+    DateTime? mentionedAt,
   }) = _MrRecord;
 
   factory MrRecord.fromJson(Map<String, Object?> json) => _$MrRecordFromJson(json);

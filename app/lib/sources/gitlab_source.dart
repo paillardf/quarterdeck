@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../core/classify/jira.dart';
+import '../core/mentions.dart';
 import '../core/models/records.dart';
 import 'shell_env.dart';
 
@@ -100,9 +101,10 @@ class GitlabSource {
     ]..sort((a, b) => a.at.compareTo(b.at));
   }
 
-  Future<List<ThreadRecord>> _threads(String p) async {
+  /// Open review threads, and when someone last tagged you (see [lastMention]).
+  Future<(List<ThreadRecord>, DateTime?)> _discussions(String p, Map mr, String me) async {
     final all = ((await _api('$p/discussions?per_page=100', all: true)) as List).cast<Map>();
-    return [
+    final threads = [
       for (final d in all)
         if ((d['notes'] as List).any((n) => n['resolvable'] == true && n['resolved'] != true))
           () {
@@ -113,6 +115,17 @@ class GitlabSource {
             return ThreadRecord(start: people.first, last: people.last, people: people);
           }(),
     ];
+    final notes = <Note>[
+      (author: (mr['author'] as Map)['username'] as String, body: '${mr['description'] ?? ''}', at: DateTime.parse(mr['created_at'] as String)),
+      for (final d in all)
+        for (final n in (d['notes'] as List).cast<Map>())
+          (
+            author: (n['author'] as Map)['username'] as String,
+            body: n['system'] == true ? '' : '${n['body'] ?? ''}',
+            at: DateTime.parse(n['created_at'] as String),
+          ),
+    ];
+    return (threads, lastMention(notes, me));
   }
 
   Future<MrRecord> _detail(Map mr, MrRole role) async {
@@ -126,7 +139,7 @@ class GitlabSource {
     final r = await Future.wait([
       _api('$p/approval_state'),
       mr['sha'] == null ? Future.value(null) : _api('projects/${mr['project_id']}/pipelines?sha=${mr['sha']}&per_page=1'),
-      _threads(p),
+      _discussions(p, mr, await me()),
     ]);
     final rules = (((r[0] as Map?)?['rules'] as List?) ?? const []).cast<Map>();
     final pipes = (r[1] as List?) ?? const [];
@@ -148,9 +161,10 @@ class GitlabSource {
       approved: rules.every((x) => x['approved'] == true),
       createdAt: DateTime.parse(mr['created_at'] as String),
       updatedAt: updatedAt,
-      threads: r[2] as List<ThreadRecord>,
+      threads: (r[2] as (List<ThreadRecord>, DateTime?)).$1,
       sha: mr['sha'] as String?,
       branch: '${mr['source_branch'] ?? ''}',
+      mentionedAt: (r[2] as (List<ThreadRecord>, DateTime?)).$2,
     );
     _cache[id] = rec;
     return rec;

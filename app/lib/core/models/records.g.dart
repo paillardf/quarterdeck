@@ -35,6 +35,7 @@ _MrRecord _$MrRecordFromJson(Map<String, dynamic> json) => _MrRecord(
   threads: (json['threads'] as List<dynamic>?)?.map((e) => ThreadRecord.fromJson(e as Map<String, dynamic>)).toList() ?? const [],
   sha: json['sha'] as String?,
   branch: json['branch'] as String? ?? '',
+  mentionedAt: json['mentionedAt'] == null ? null : DateTime.parse(json['mentionedAt'] as String),
 );
 
 Map<String, dynamic> _$MrRecordToJson(_MrRecord instance) => <String, dynamic>{
@@ -54,6 +55,7 @@ Map<String, dynamic> _$MrRecordToJson(_MrRecord instance) => <String, dynamic>{
   'threads': instance.threads.map((e) => e.toJson()).toList(),
   'sha': ?instance.sha,
   'branch': instance.branch,
+  'mentionedAt': ?instance.mentionedAt?.toIso8601String(),
 };
 
 const _$MrRoleEnumMap = {MrRole.mine: 'mine', MrRole.review: 'review'};

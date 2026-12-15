@@ -20,6 +20,7 @@ MrRecord mr({
   List<String> approvers = const [],
   bool draft = false,
   int idle = 1,
+  DateTime? mentionedAt,
 }) => MrRecord(
   path: 'acme/mobile/vpn-ios',
   iid: 952,
@@ -34,6 +35,7 @@ MrRecord mr({
   createdAt: daysAgo(5),
   updatedAt: daysAgo(idle),
   threads: threads,
+  mentionedAt: mentionedAt,
 );
 
 void main() {
@@ -83,6 +85,22 @@ void main() {
       expect(c.bucket, Bucket.action);
       expect(c.next, 'No review for 4d: remind your reviewers.');
       expect(c.tags.first.label, 'No review for 4d');
+    });
+
+    test('a draft to review sits at the bottom of Needs You', () {
+      final c = classifyMr(mr(draft: true, pipeline: 'FAILED'), 'sam.lee', now);
+      expect(c.bucket, Bucket.action);
+      expect(c.next, 'Draft. Review it early if you have time.');
+      expect(c.score, lessThan(8)); // below a Jira backlog ticket
+    });
+
+    test('a draft I am tagged on ranks like a review', () {
+      final c = classifyMr(mr(draft: true, mentionedAt: daysAgo(1)), 'sam.lee', now);
+      expect(c.bucket, Bucket.action);
+      expect(c.next, 'You were tagged on the draft: have a look.');
+      expect(c.tags.first.label, 'Tagged');
+      expect(c.score, 70);
+      expect(c.reviewable, isTrue);
     });
 
     test('my draft asks to finish it', () {
@@ -311,6 +329,27 @@ void main() {
       final team = classifyMessage(msg('d', team: true), 'slack', now)!;
       expect(team.lane, Lane.task);
       expect(team.tags.map((t) => t.label), contains('Team'));
+    });
+
+    test('a follow-up on a Slack ask already on the board goes on its card', () {
+      MessageRecord msg(String id, {String? about}) => MessageRecord(
+        id: id,
+        url: 'https://slack/$id',
+        from: 'Roman',
+        where: 'DM',
+        at: daysAgo(0),
+        title: 'Onboarding copy',
+        ask: true,
+        task: true,
+        need: 'Also change the button label',
+        about: about,
+      );
+      final first = classifyMessage(msg('D1/1.1'), 'slack', now)!;
+      final f = foldTracked([msg('D1/2.2', about: 'D1/1.1')], [first], {first.key}, 'slack');
+      expect(f.keep, isEmpty);
+      expect(f.notes, {
+        first.key: ['From Roman: Also change the button label https://slack/D1/2.2'],
+      });
     });
 
     test('a task from Slack offers a ticket on its project board', () {

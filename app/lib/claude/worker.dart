@@ -8,6 +8,7 @@ import 'dart:math';
 
 import '../core/models/claude_run.dart';
 import '../data/deck_home.dart';
+import '../data/mcp_servers.dart';
 import '../data/run_log.dart';
 import '../sources/shell_env.dart';
 import 'tasks.dart';
@@ -222,6 +223,7 @@ Future<ClaudeRun> runSession({
       ? RunOutcome.failed
       : RunOutcome.ok;
   await ledger.add(record(outcome, error: error, code: code, w: w, stderr: err.toString()));
+  await McpServers(home).save(w.connected);
   return run;
 }
 

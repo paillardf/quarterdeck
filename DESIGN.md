@@ -397,6 +397,14 @@ session ends on its own (exit 0); a kill, as when Deck quits, keeps it.
 Card Review and Feedback commands come from Settings with no session id,
 so they are not restored rather than started over.
 
+**A plain shell in a tab (2026-12-14).** The terminal's + menu starts with
+Shell, and ⌘T (Ctrl+T elsewhere) opens one: your login shell, no Claude, in
+the folder of the project on screen, or in your home folder outside one. The
+tab names the folder, with "Shell" under it. It comes back after a restart
+as a new shell in the same folder (the scrollback is lost); `exit` ends it
+for good, like quitting a Claude tab. No waiting or working state: those
+come from Claude's hooks.
+
 **Terminal tabs: reopen, reorder, go back to their page (2026-11-28).**
 A click selects a tab on press (a double click handler would delay it).
 A tab you close goes on a list (last ten, not saved) and comes back where it

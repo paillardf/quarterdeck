@@ -51,7 +51,7 @@ const providerCatalog = <ProviderInfo>[
     name: 'Jira',
     description: 'Open issues assigned to you.',
     access: [Access.claude],
-    options: {'escalationType': 'Escalation issue type', 'site': 'Site', 'connector': 'Atlassian connector, as /mcp shows it (default claude.ai Atlassian)'},
+    options: {'escalationType': 'Escalation issue type', 'site': 'Site', 'connector': 'Atlassian connector, as /mcp shows it (blank: the one connected)'},
     scoped: true,
   ),
   ProviderInfo(

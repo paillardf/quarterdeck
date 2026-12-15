@@ -300,7 +300,9 @@ mixin _$MrRecord {
 
  String get path; int get iid; String get title; String get url; String get author; MrRole get role; bool get draft; bool get conflicts;/// Head pipeline status, upper case. Empty when there is none.
  String get pipeline; List<String> get approvers; bool get approved; DateTime get createdAt; DateTime get updatedAt; List<ThreadRecord> get threads; String? get sha;/// Source branch: often names the ticket ("feat/AVPN-123").
- String get branch;
+ String get branch;/// When someone else last @-mentioned you in it, in the description or a
+/// comment, if you have not written in it since. Null otherwise.
+ DateTime? get mentionedAt;
 /// Create a copy of MrRecord
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -314,20 +316,20 @@ $MrRecordCopyWith<MrRecord> get copyWith => _$MrRecordCopyWithImpl<MrRecord>(thi
 @override
 bool operator ==(Object other) {
   final _this = this as MrRecord;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MrRecord&&(identical(other.path, _this.path) || other.path == _this.path)&&(identical(other.iid, _this.iid) || other.iid == _this.iid)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.author, _this.author) || other.author == _this.author)&&(identical(other.role, _this.role) || other.role == _this.role)&&(identical(other.draft, _this.draft) || other.draft == _this.draft)&&(identical(other.conflicts, _this.conflicts) || other.conflicts == _this.conflicts)&&(identical(other.pipeline, _this.pipeline) || other.pipeline == _this.pipeline)&&const DeepCollectionEquality().equals(other.approvers, _this.approvers)&&(identical(other.approved, _this.approved) || other.approved == _this.approved)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&const DeepCollectionEquality().equals(other.threads, _this.threads)&&(identical(other.sha, _this.sha) || other.sha == _this.sha)&&(identical(other.branch, _this.branch) || other.branch == _this.branch));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MrRecord&&(identical(other.path, _this.path) || other.path == _this.path)&&(identical(other.iid, _this.iid) || other.iid == _this.iid)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.author, _this.author) || other.author == _this.author)&&(identical(other.role, _this.role) || other.role == _this.role)&&(identical(other.draft, _this.draft) || other.draft == _this.draft)&&(identical(other.conflicts, _this.conflicts) || other.conflicts == _this.conflicts)&&(identical(other.pipeline, _this.pipeline) || other.pipeline == _this.pipeline)&&const DeepCollectionEquality().equals(other.approvers, _this.approvers)&&(identical(other.approved, _this.approved) || other.approved == _this.approved)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&const DeepCollectionEquality().equals(other.threads, _this.threads)&&(identical(other.sha, _this.sha) || other.sha == _this.sha)&&(identical(other.branch, _this.branch) || other.branch == _this.branch)&&(identical(other.mentionedAt, _this.mentionedAt) || other.mentionedAt == _this.mentionedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as MrRecord;
-  return Object.hash(runtimeType,_this.path,_this.iid,_this.title,_this.url,_this.author,_this.role,_this.draft,_this.conflicts,_this.pipeline,const DeepCollectionEquality().hash(_this.approvers),_this.approved,_this.createdAt,_this.updatedAt,const DeepCollectionEquality().hash(_this.threads),_this.sha,_this.branch);
+  return Object.hash(runtimeType,_this.path,_this.iid,_this.title,_this.url,_this.author,_this.role,_this.draft,_this.conflicts,_this.pipeline,const DeepCollectionEquality().hash(_this.approvers),_this.approved,_this.createdAt,_this.updatedAt,const DeepCollectionEquality().hash(_this.threads),_this.sha,_this.branch,_this.mentionedAt);
 }
 
 @override
 String toString() {
   final _this = this as MrRecord;
-  return 'MrRecord(path: ${_this.path}, iid: ${_this.iid}, title: ${_this.title}, url: ${_this.url}, author: ${_this.author}, role: ${_this.role}, draft: ${_this.draft}, conflicts: ${_this.conflicts}, pipeline: ${_this.pipeline}, approvers: ${_this.approvers}, approved: ${_this.approved}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, threads: ${_this.threads}, sha: ${_this.sha}, branch: ${_this.branch})';
+  return 'MrRecord(path: ${_this.path}, iid: ${_this.iid}, title: ${_this.title}, url: ${_this.url}, author: ${_this.author}, role: ${_this.role}, draft: ${_this.draft}, conflicts: ${_this.conflicts}, pipeline: ${_this.pipeline}, approvers: ${_this.approvers}, approved: ${_this.approved}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, threads: ${_this.threads}, sha: ${_this.sha}, branch: ${_this.branch}, mentionedAt: ${_this.mentionedAt})';
 }
 
 
@@ -338,7 +340,7 @@ abstract mixin class $MrRecordCopyWith<$Res>  {
   factory $MrRecordCopyWith(MrRecord value, $Res Function(MrRecord) _then) = _$MrRecordCopyWithImpl;
 @useResult
 $Res call({
- String path, int iid, String title, String url, String author, MrRole role, bool draft, bool conflicts, String pipeline, List<String> approvers, bool approved, DateTime createdAt, DateTime updatedAt, List<ThreadRecord> threads, String? sha, String branch
+ String path, int iid, String title, String url, String author, MrRole role, bool draft, bool conflicts, String pipeline, List<String> approvers, bool approved, DateTime createdAt, DateTime updatedAt, List<ThreadRecord> threads, String? sha, String branch, DateTime? mentionedAt
 });
 
 
@@ -355,7 +357,7 @@ class _$MrRecordCopyWithImpl<$Res>
 
 /// Create a copy of MrRecord
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? path = null,Object? iid = null,Object? title = null,Object? url = null,Object? author = null,Object? role = null,Object? draft = null,Object? conflicts = null,Object? pipeline = null,Object? approvers = null,Object? approved = null,Object? createdAt = null,Object? updatedAt = null,Object? threads = null,Object? sha = freezed,Object? branch = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? path = null,Object? iid = null,Object? title = null,Object? url = null,Object? author = null,Object? role = null,Object? draft = null,Object? conflicts = null,Object? pipeline = null,Object? approvers = null,Object? approved = null,Object? createdAt = null,Object? updatedAt = null,Object? threads = null,Object? sha = freezed,Object? branch = null,Object? mentionedAt = freezed,}) {
   return _then(MrRecord(
 path: null == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
 as String,iid: null == iid ? _self.iid : iid // ignore: cast_nullable_to_non_nullable
@@ -373,7 +375,8 @@ as DateTime,updatedAt: null == updatedAt ? _self.updatedAt : updatedAt // ignore
 as DateTime,threads: null == threads ? _self.threads : threads // ignore: cast_nullable_to_non_nullable
 as List<ThreadRecord>,sha: freezed == sha ? _self.sha : sha // ignore: cast_nullable_to_non_nullable
 as String?,branch: null == branch ? _self.branch : branch // ignore: cast_nullable_to_non_nullable
-as String,
+as String,mentionedAt: freezed == mentionedAt ? _self.mentionedAt : mentionedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,
   ));
 }
 
@@ -458,10 +461,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String path,  int iid,  String title,  String url,  String author,  MrRole role,  bool draft,  bool conflicts,  String pipeline,  List<String> approvers,  bool approved,  DateTime createdAt,  DateTime updatedAt,  List<ThreadRecord> threads,  String? sha,  String branch)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String path,  int iid,  String title,  String url,  String author,  MrRole role,  bool draft,  bool conflicts,  String pipeline,  List<String> approvers,  bool approved,  DateTime createdAt,  DateTime updatedAt,  List<ThreadRecord> threads,  String? sha,  String branch,  DateTime? mentionedAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _MrRecord() when $default != null:
-return $default(_that.path,_that.iid,_that.title,_that.url,_that.author,_that.role,_that.draft,_that.conflicts,_that.pipeline,_that.approvers,_that.approved,_that.createdAt,_that.updatedAt,_that.threads,_that.sha,_that.branch);case _:
+return $default(_that.path,_that.iid,_that.title,_that.url,_that.author,_that.role,_that.draft,_that.conflicts,_that.pipeline,_that.approvers,_that.approved,_that.createdAt,_that.updatedAt,_that.threads,_that.sha,_that.branch,_that.mentionedAt);case _:
   return orElse();
 
 }
@@ -479,10 +482,10 @@ return $default(_that.path,_that.iid,_that.title,_that.url,_that.author,_that.ro
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String path,  int iid,  String title,  String url,  String author,  MrRole role,  bool draft,  bool conflicts,  String pipeline,  List<String> approvers,  bool approved,  DateTime createdAt,  DateTime updatedAt,  List<ThreadRecord> threads,  String? sha,  String branch)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String path,  int iid,  String title,  String url,  String author,  MrRole role,  bool draft,  bool conflicts,  String pipeline,  List<String> approvers,  bool approved,  DateTime createdAt,  DateTime updatedAt,  List<ThreadRecord> threads,  String? sha,  String branch,  DateTime? mentionedAt)  $default,) {final _that = this;
 switch (_that) {
 case _MrRecord():
-return $default(_that.path,_that.iid,_that.title,_that.url,_that.author,_that.role,_that.draft,_that.conflicts,_that.pipeline,_that.approvers,_that.approved,_that.createdAt,_that.updatedAt,_that.threads,_that.sha,_that.branch);case _:
+return $default(_that.path,_that.iid,_that.title,_that.url,_that.author,_that.role,_that.draft,_that.conflicts,_that.pipeline,_that.approvers,_that.approved,_that.createdAt,_that.updatedAt,_that.threads,_that.sha,_that.branch,_that.mentionedAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -499,10 +502,10 @@ return $default(_that.path,_that.iid,_that.title,_that.url,_that.author,_that.ro
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String path,  int iid,  String title,  String url,  String author,  MrRole role,  bool draft,  bool conflicts,  String pipeline,  List<String> approvers,  bool approved,  DateTime createdAt,  DateTime updatedAt,  List<ThreadRecord> threads,  String? sha,  String branch)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String path,  int iid,  String title,  String url,  String author,  MrRole role,  bool draft,  bool conflicts,  String pipeline,  List<String> approvers,  bool approved,  DateTime createdAt,  DateTime updatedAt,  List<ThreadRecord> threads,  String? sha,  String branch,  DateTime? mentionedAt)?  $default,) {final _that = this;
 switch (_that) {
 case _MrRecord() when $default != null:
-return $default(_that.path,_that.iid,_that.title,_that.url,_that.author,_that.role,_that.draft,_that.conflicts,_that.pipeline,_that.approvers,_that.approved,_that.createdAt,_that.updatedAt,_that.threads,_that.sha,_that.branch);case _:
+return $default(_that.path,_that.iid,_that.title,_that.url,_that.author,_that.role,_that.draft,_that.conflicts,_that.pipeline,_that.approvers,_that.approved,_that.createdAt,_that.updatedAt,_that.threads,_that.sha,_that.branch,_that.mentionedAt);case _:
   return null;
 
 }
@@ -514,7 +517,7 @@ return $default(_that.path,_that.iid,_that.title,_that.url,_that.author,_that.ro
 @JsonSerializable()
 
 class _MrRecord implements MrRecord {
-  const _MrRecord({required this.path, required this.iid, required this.title, required this.url, required this.author, required this.role, this.draft = false, this.conflicts = false, this.pipeline = '',  List<String> approvers = const [], this.approved = false, required this.createdAt, required this.updatedAt,  List<ThreadRecord> threads = const [], this.sha, this.branch = ''}): _approvers = approvers,_threads = threads;
+  const _MrRecord({required this.path, required this.iid, required this.title, required this.url, required this.author, required this.role, this.draft = false, this.conflicts = false, this.pipeline = '',  List<String> approvers = const [], this.approved = false, required this.createdAt, required this.updatedAt,  List<ThreadRecord> threads = const [], this.sha, this.branch = '', this.mentionedAt}): _approvers = approvers,_threads = threads;
   factory _MrRecord.fromJson(Map<String, dynamic> json) => _$MrRecordFromJson(json);
 
 @override final  String path;
@@ -547,6 +550,9 @@ class _MrRecord implements MrRecord {
 @override final  String? sha;
 /// Source branch: often names the ticket ("feat/AVPN-123").
 @override@JsonKey() final  String branch;
+/// When someone else last @-mentioned you in it, in the description or a
+/// comment, if you have not written in it since. Null otherwise.
+@override final  DateTime? mentionedAt;
 
 /// Create a copy of MrRecord
 /// with the given fields replaced by the non-null parameter values.
@@ -561,18 +567,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MrRecord&&(identical(other.path, path) || other.path == path)&&(identical(other.iid, iid) || other.iid == iid)&&(identical(other.title, title) || other.title == title)&&(identical(other.url, url) || other.url == url)&&(identical(other.author, author) || other.author == author)&&(identical(other.role, role) || other.role == role)&&(identical(other.draft, draft) || other.draft == draft)&&(identical(other.conflicts, conflicts) || other.conflicts == conflicts)&&(identical(other.pipeline, pipeline) || other.pipeline == pipeline)&&const DeepCollectionEquality().equals(other.approvers, _approvers)&&(identical(other.approved, approved) || other.approved == approved)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&const DeepCollectionEquality().equals(other.threads, _threads)&&(identical(other.sha, sha) || other.sha == sha)&&(identical(other.branch, branch) || other.branch == branch));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MrRecord&&(identical(other.path, path) || other.path == path)&&(identical(other.iid, iid) || other.iid == iid)&&(identical(other.title, title) || other.title == title)&&(identical(other.url, url) || other.url == url)&&(identical(other.author, author) || other.author == author)&&(identical(other.role, role) || other.role == role)&&(identical(other.draft, draft) || other.draft == draft)&&(identical(other.conflicts, conflicts) || other.conflicts == conflicts)&&(identical(other.pipeline, pipeline) || other.pipeline == pipeline)&&const DeepCollectionEquality().equals(other.approvers, _approvers)&&(identical(other.approved, approved) || other.approved == approved)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&const DeepCollectionEquality().equals(other.threads, _threads)&&(identical(other.sha, sha) || other.sha == sha)&&(identical(other.branch, branch) || other.branch == branch)&&(identical(other.mentionedAt, mentionedAt) || other.mentionedAt == mentionedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,path,iid,title,url,author,role,draft,conflicts,pipeline,const DeepCollectionEquality().hash(_approvers),approved,createdAt,updatedAt,const DeepCollectionEquality().hash(_threads),sha,branch);
+    return Object.hash(runtimeType,path,iid,title,url,author,role,draft,conflicts,pipeline,const DeepCollectionEquality().hash(_approvers),approved,createdAt,updatedAt,const DeepCollectionEquality().hash(_threads),sha,branch,mentionedAt);
 }
 
 @override
 String toString() {
-    return 'MrRecord(path: $path, iid: $iid, title: $title, url: $url, author: $author, role: $role, draft: $draft, conflicts: $conflicts, pipeline: $pipeline, approvers: $approvers, approved: $approved, createdAt: $createdAt, updatedAt: $updatedAt, threads: $threads, sha: $sha, branch: $branch)';
+    return 'MrRecord(path: $path, iid: $iid, title: $title, url: $url, author: $author, role: $role, draft: $draft, conflicts: $conflicts, pipeline: $pipeline, approvers: $approvers, approved: $approved, createdAt: $createdAt, updatedAt: $updatedAt, threads: $threads, sha: $sha, branch: $branch, mentionedAt: $mentionedAt)';
 }
 
 
@@ -583,7 +589,7 @@ abstract mixin class _$MrRecordCopyWith<$Res> implements $MrRecordCopyWith<$Res>
   factory _$MrRecordCopyWith(_MrRecord value, $Res Function(_MrRecord) _then) = __$MrRecordCopyWithImpl;
 @override @useResult
 $Res call({
- String path, int iid, String title, String url, String author, MrRole role, bool draft, bool conflicts, String pipeline, List<String> approvers, bool approved, DateTime createdAt, DateTime updatedAt, List<ThreadRecord> threads, String? sha, String branch
+ String path, int iid, String title, String url, String author, MrRole role, bool draft, bool conflicts, String pipeline, List<String> approvers, bool approved, DateTime createdAt, DateTime updatedAt, List<ThreadRecord> threads, String? sha, String branch, DateTime? mentionedAt
 });
 
 
@@ -600,7 +606,7 @@ class __$MrRecordCopyWithImpl<$Res>
 
 /// Create a copy of MrRecord
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? path = null,Object? iid = null,Object? title = null,Object? url = null,Object? author = null,Object? role = null,Object? draft = null,Object? conflicts = null,Object? pipeline = null,Object? approvers = null,Object? approved = null,Object? createdAt = null,Object? updatedAt = null,Object? threads = null,Object? sha = freezed,Object? branch = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? path = null,Object? iid = null,Object? title = null,Object? url = null,Object? author = null,Object? role = null,Object? draft = null,Object? conflicts = null,Object? pipeline = null,Object? approvers = null,Object? approved = null,Object? createdAt = null,Object? updatedAt = null,Object? threads = null,Object? sha = freezed,Object? branch = null,Object? mentionedAt = freezed,}) {
   return _then(_MrRecord(
 path: null == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
 as String,iid: null == iid ? _self.iid : iid // ignore: cast_nullable_to_non_nullable
@@ -618,7 +624,8 @@ as DateTime,updatedAt: null == updatedAt ? _self.updatedAt : updatedAt // ignore
 as DateTime,threads: null == threads ? _self._threads : threads // ignore: cast_nullable_to_non_nullable
 as List<ThreadRecord>,sha: freezed == sha ? _self.sha : sha // ignore: cast_nullable_to_non_nullable
 as String?,branch: null == branch ? _self.branch : branch // ignore: cast_nullable_to_non_nullable
-as String,
+as String,mentionedAt: freezed == mentionedAt ? _self.mentionedAt : mentionedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,
   ));
 }
 

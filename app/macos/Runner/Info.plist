@@ -26,6 +26,8 @@
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Quarterdeck opens your terminal (Terminal or iTerm) for Claude sessions and brings itself to the front for meeting alarms.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Programs in Quarterdeck's terminal tabs, like Claude's /voice, listen to your voice.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSMainNibFile</key>
